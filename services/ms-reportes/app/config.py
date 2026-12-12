@@ -32,4 +32,6 @@ def cargar_configuracion() -> dict:
         "MS_COMPRAS_URL": os.environ.get("MS_COMPRAS_URL", "http://ms-compras:3000"),
         "CALL_TIMEOUT_SECONDS": float(os.environ.get("CALL_TIMEOUT_SECONDS", "3")),
         "KARDEX_MAX_FILAS": int(os.environ.get("KARDEX_MAX_FILAS", "5000")),
+        # Segundos que los reportes y el panel reutilizan la lista de productos de ms-catalogo (0: sin copia). Ver clients/catalogo.py.
+        "CATALOGO_CACHE_SEGUNDOS": float(os.environ.get("CATALOGO_CACHE_SEGUNDOS", "30")),
     }
