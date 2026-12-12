@@ -167,7 +167,7 @@ Las pruebas usan SQLite en memoria (`phpunit.xml`), así que no necesitan MySQL.
 `Http::fake()`, sin red. Cubren categorías, productos, el filtro por proveedor con sus reintentos y el cortacircuitos,
 la carga masiva, `/health`, `/docs`, la forma común de error y `X-Request-Id` (`tests/Feature`).
 
-Cobertura actual: **98,8 %** (38 pruebas); RNF20 exige al menos 60 %.
+Cobertura actual: **99,2 %** (93 pruebas); RNF20 exige al menos 60 %.
 
 **Integración continua.** El flujo `.github/workflows/ci-ms-catalogo.yml` corre estas pruebas con
 `php artisan test --coverage --min=60` (PHP 8.4 y pcov) en cada pull request que toque `services/ms-catalogo/`, y marca
