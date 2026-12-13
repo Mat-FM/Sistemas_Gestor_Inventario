@@ -230,6 +230,7 @@ escribir("bit-e2.tex", longtabla(e2, "tab:bit-e2", "Bitácora de la Entrega 2 (p
 escribir("bit-e3-brayan.tex", longtabla(e3_brayan, "tab:bit-e3-brayan", "Entrega 3: interacciones de Brayan David Collazos Escobedo (herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e3-luis.tex", longtabla(e3_luis, "tab:bit-e3-luis", "Entrega 3: interacciones de Luis Alejandro Saraza Marín (herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e3-mateo.tex", longtabla(e3_mateo, "tab:bit-e3-mateo", "Entrega 3: interacciones de Mateo Falla Muñoz (herramienta: Claude Code).", con_integrante=False, con_herr=False))
+escribir("bit-e4-luis.tex", longtabla(e3_luis, "tab:bit-e4-luis", "Último registro de bitácora de Luis Alejandro Saraza Marín (documento bitacoras\\_Luis.pdf; filas del 12/11 al 21/11/2026, herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e4-mateo.tex", longtabla(e4_mateo, "tab:bit-e4-mateo", "Entrega 4: interacciones de Mateo Falla Muñoz (herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e4-brayan.tex", longtabla(e4_brayan, "tab:bit-e4-brayan", "Entrega 4: interacciones de Brayan David Collazos Escobedo (herramienta: Claude Code). El nivel de intervención se asignó a partir del historial de trabajo.", con_integrante=False, con_herr=False))
 
@@ -268,7 +269,7 @@ for fase, c in filas_res:
     t.append(f"{fase} & {c[0]} & {c[1]} & {c[2]} & {sum(int(x) for x in c)}\\\\")
 t.append(f"\\midrule \\textbf{{Total}} & {tot['Brayan']} & {tot['Luis']} & {tot['Mateo']} & {total}\\\\")
 t.append("\\bottomrule\\end{tabular}")
-t.append("\\fuente{conteo de las filas transcritas en este capítulo.}\\end{table}")
+t.append("\\fuente{conteo de las filas transcritas en este capítulo. Las filas del último registro de Luis, reproducidas en la Entrega~4, se cuentan una sola vez, en la Entrega~3.}\\end{table}")
 t.append("")
 t.append("\\begin{table}[H]\\centering\\small")
 t.append("\\caption{Nivel de intervención humana y herramienta de las interacciones registradas.}\\label{tab:bit-niveles}")
