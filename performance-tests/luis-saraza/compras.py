@@ -1,4 +1,4 @@
-"""Pruebas C01 a C09: ms-compras (Express + PostgreSQL). Los escenarios están en escenarios.py."""
+"""Pruebas C01 a C07: ms-compras (Express + PostgreSQL). Los escenarios están en escenarios.py."""
 import random
 import uuid
 from datetime import date, timedelta
@@ -98,32 +98,25 @@ class FiltrosOrdenes(UsuarioCompras):
         )
 
 
-class DetalleOrden(UsuarioCompras):
-    """C03: la orden con sus líneas y recepciones (tres consultas en el servicio)."""
+class DetalleYRecepciones(UsuarioCompras):
+    """C03: una orden con sus líneas y recepciones (tres consultas en el servicio) y la lista de recepciones de una orden."""
 
     def on_start(self):
         super().on_start()
-        self.ids = self.datos()["ordenes"]
+        datos = self.datos()
+        self.ids, self.con_recepciones = datos["ordenes"], datos["con_recepciones"]
 
-    @task
+    @task(2)
     def detalle(self):
         self.pedir("GET", f"/ordenes-compra/{random.choice(self.ids)}", "GET /ordenes-compra/{id}")
 
-
-class RecepcionesDeOrden(UsuarioCompras):
-    """C04: lo que se recibió de una orden."""
-
-    def on_start(self):
-        super().on_start()
-        self.ids = self.datos()["con_recepciones"]
-
-    @task
+    @task(1)
     def recepciones(self):
-        self.pedir("GET", f"/ordenes-compra/{random.choice(self.ids)}/recepciones", "GET /ordenes-compra/{id}/recepciones")
+        self.pedir("GET", f"/ordenes-compra/{random.choice(self.con_recepciones)}/recepciones", "GET /ordenes-compra/{id}/recepciones")
 
 
 class ListadoDevoluciones(UsuarioCompras):
-    """C05: devoluciones a proveedor, con y sin filtro."""
+    """C04: devoluciones a proveedor, con y sin filtro."""
 
     def on_start(self):
         super().on_start()
@@ -139,7 +132,7 @@ class ListadoDevoluciones(UsuarioCompras):
 
 
 class CrearOrdenes(UsuarioCompras):
-    """C06: crear órdenes a la vez. El número consecutivo (OC-0001...) sale de una secuencia de PostgreSQL:
+    """C05: crear órdenes a la vez. El número consecutivo (OC-0001...) sale de una secuencia de PostgreSQL:
     ningún número se repite aunque 50 usuarios creen órdenes al mismo tiempo."""
 
     @task
@@ -149,16 +142,16 @@ class CrearOrdenes(UsuarioCompras):
 
 
 class CicloCompleto(UsuarioCompras):
-    """C07: el flujo de la demo. La recepción espera a ms-inventario (que consulta a ms-catalogo) y avisa a
+    """C06: el flujo de la demo. La recepción espera a ms-inventario (que consulta a ms-catalogo) y avisa a
     ms-notificaciones: mide la comunicación entre servicios bajo carga."""
 
     @task
     def ciclo(self):
-        orden = self.pedir("POST", "/ordenes-compra", "C07 1. POST /ordenes-compra", esperados=(201,), json=orden_base(cantidad=6))
+        orden = self.pedir("POST", "/ordenes-compra", "C06 1. POST /ordenes-compra", esperados=(201,), json=orden_base(cantidad=6))
         if not orden:
             return
         id_orden = orden["id_orden"]
-        if self.pedir("PATCH", f"/ordenes-compra/{id_orden}/estado", "C07 2. PATCH /ordenes-compra/{id}/estado",
+        if self.pedir("PATCH", f"/ordenes-compra/{id_orden}/estado", "C06 2. PATCH /ordenes-compra/{id}/estado",
                       json={"estado": "ENVIADA"}) is None:
             return
         linea = {
@@ -168,21 +161,21 @@ class CicloCompleto(UsuarioCompras):
             "fecha_vencimiento": (date.today() + timedelta(days=120)).isoformat(),
         }
         self.pedir(
-            "POST", f"/ordenes-compra/{id_orden}/recepciones", "C07 3. POST /ordenes-compra/{id}/recepciones",
+            "POST", f"/ordenes-compra/{id_orden}/recepciones", "C06 3. POST /ordenes-compra/{id}/recepciones",
             esperados=(201,), json={"lineas": [linea]}, headers={"Idempotency-Key": f"perf-{uuid.uuid4()}"},
         )
-        self.pedir("GET", f"/ordenes-compra/{id_orden}", "C07 4. GET /ordenes-compra/{id}")
+        self.pedir("GET", f"/ordenes-compra/{id_orden}", "C06 4. GET /ordenes-compra/{id}")
 
 
 def _orden_grande():
-    """Una sola orden enviada con mucha cantidad pendiente: todos los usuarios de C08 reciben sobre ella."""
+    """Una sola orden enviada con mucha cantidad pendiente: todos los usuarios de C07 reciben sobre ella."""
     orden = preparar("POST", "compras", "/ordenes-compra", json=orden_base(cantidad=1_000_000))
     preparar("PATCH", "compras", f"/ordenes-compra/{orden['id_orden']}/estado", json={"estado": "ENVIADA"})
     return {"id_orden": orden["id_orden"], "id_detalle": orden["detalles"][0]["id_detalle"]}
 
 
 class RecepcionesConcurrentes(UsuarioCompras):
-    """C08: el candado por orden serializa las recepciones de la misma orden para que nunca se reciba más de lo
+    """C07: el candado por orden serializa las recepciones de la misma orden para que nunca se reciba más de lo
     pedido. Mide cuánto esperan las peticiones en la fila del candado."""
 
     def on_start(self):
@@ -197,23 +190,3 @@ class RecepcionesConcurrentes(UsuarioCompras):
             json={"lineas": [{"id_detalle": self.orden["id_detalle"], "cantidad": 1}]},
             headers={"Idempotency-Key": f"perf-{uuid.uuid4()}"},
         )
-
-
-class EstresListado(UsuarioCompras):
-    """C09: las consultas de C01 a C03 juntas, con usuarios que llegan sin parar hasta 200."""
-
-    def on_start(self):
-        super().on_start()
-        self.ids = self.datos()["ordenes"]
-
-    @task(3)
-    def listar(self):
-        self.pedir("GET", "/ordenes-compra", "GET /ordenes-compra")
-
-    @task(2)
-    def detalle(self):
-        self.pedir("GET", f"/ordenes-compra/{random.choice(self.ids)}", "GET /ordenes-compra/{id}")
-
-    @task(1)
-    def filtrar(self):
-        self.pedir("GET", f"/ordenes-compra?estado={random.choice(ESTADOS)}", "GET /ordenes-compra?estado")
