@@ -8,6 +8,9 @@ metadata:
   annotations:
     # Tamaño máximo de una carga (importaciones CSV/Excel): ajústelo si sus archivos son mayores.
     nginx.ingress.kubernetes.io/proxy-body-size: 10m
+    # Al iniciar sesión el cliente web responde con ~4,1 KB de cabeceras (la sesión va cifrada en una cookie) y nginx admite 4 KB por
+    # defecto: sin esto el login da 502 («upstream sent too big header»).
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
 spec:
   ingressClassName: nginx
   # tls:
