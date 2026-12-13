@@ -1,0 +1,32 @@
+% Figura: las nueve llamadas entre servicios (Tabla 2 de la Entrega 2)
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  svc/.style={draw=selva,fill=white,rounded corners=2pt,line width=0.7pt,align=center,text width=2.7cm,minimum height=1.0cm},
+  espera/.style={-{Stealth[length=5pt]},line width=0.9pt,selva},
+  aviso/.style={-{Stealth[length=5pt]},line width=0.9pt,ambar!90!black,dashed},
+  num/.style={circle,fill=white,draw=gris,inner sep=1pt,font=\sffamily\scriptsize\bfseries,minimum size=0.5cm}]
+
+\node[svc] (pro) at (0,0)    {\textbf{ms-proveedores}};
+\node[svc] (cat) at (5.2,0)  {\textbf{ms-catalogo}};
+\node[svc] (rep) at (10.4,0) {\textbf{ms-reportes}};
+\node[svc] (not) at (0,-3.4)   {\textbf{ms-notificaciones}};
+\node[svc,fill=selva!10] (inv) at (5.2,-3.4) {\textbf{ms-inventario}};
+\node[svc] (com) at (10.4,-3.4) {\textbf{ms-compras}};
+\node[svc,dashed] (smtp) at (0,-6.3) {Servidor de correo};
+
+\draw[espera] (cat) -- node[num,midway]{8} (pro);
+\draw[espera] (inv) -- node[num,midway,pos=0.5]{1} (cat);
+\draw[espera] (rep) -- node[num,midway]{6, 7} (cat);
+\draw[espera] (rep) -- node[num,pos=0.45]{6, 7} (inv);
+\draw[espera] (rep.north west) .. controls +(0,1.6) and +(0,1.6) .. node[num,pos=0.5]{7} (pro.north east);
+\draw[espera] (rep) -- node[num,midway]{6} (com);
+\draw[espera] (com) -- node[num,midway]{2} (inv);
+\draw[aviso] ([yshift=0.28cm]inv.west) -- node[num,pos=0.3]{3} ([yshift=0.28cm]not.east);
+\draw[espera] ([yshift=-0.28cm]not.east) -- node[num,pos=0.7]{5} ([yshift=-0.28cm]inv.west);
+\draw[aviso] (com.south) .. controls +(0,-2.6) and +(2.2,-1.2) .. node[num,pos=0.5]{4} (not.south east);
+\draw[aviso] (not.south) -- node[num,midway]{9} (smtp.north);
+
+% leyenda
+\draw[espera] (6.2,-5.7) -- ++(1.2,0) node[right,font=\sffamily\scriptsize,text=black]{espera la respuesta; si el destino no responde, 503};
+\draw[aviso] (6.2,-6.4) -- ++(1.2,0) node[right,font=\sffamily\scriptsize,text=black]{aviso: se guarda primero; si falla, solo se anota en el registro};
+\end{tikzpicture}

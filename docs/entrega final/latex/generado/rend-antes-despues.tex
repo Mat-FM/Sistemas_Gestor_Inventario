@@ -1,0 +1,23 @@
+{\small\begin{longtable}{@{}p{3.2cm}lrrr@{}}
+\caption{Comparación antes y después de la corrección del \emph{deadlock} del contador de límite del Gateway, sobre la misma pila, una fase tras otra (la base de datos crece entre las dos).}\label{tab:rend-antes-despues}\\
+\toprule \textbf{Prueba} & \textbf{Métrica} & \textbf{Antes} & \textbf{Después} & \textbf{Cambio}\\\midrule\endfirsthead
+\toprule \textbf{Prueba} & \textbf{Métrica} & \textbf{Antes} & \textbf{Después} & \textbf{Cambio}\\\midrule\endhead\bottomrule\endlastfoot
+\multirow{6}{3.1cm}{G02 (usuarios y roles, 50 usuarios, 5 min)} & Peticiones & 9 606 & 9 560 & -0\,\%\\
+ & Errores & 0 (0,00\,\%) & 0 (0,00\,\%) & ---\\
+ & Mediana (ms) & 16 & 17 & +6\,\%\\
+ & p95 (ms) & 26 & 37 & +42\,\%\\
+ & p99 (ms) & 58 & 72 & +24\,\%\\
+ & Peticiones/s & 32,2 & 32,0 & -1\,\%\\\midrule
+\multirow{6}{3.1cm}{M01 (carga mixta, 50 usuarios, 10 min)} & Peticiones & 19 382 & 19 150 & -1\,\%\\
+ & Errores & 15 (0,08\,\%) & 0 (0,00\,\%) & ---\\
+ & Mediana (ms) & 24 & 26 & +8\,\%\\
+ & p95 (ms) & 50 & 66 & +32\,\%\\
+ & p99 (ms) & 140 & 290 & +107\,\%\\
+ & Peticiones/s & 32,4 & 32,0 & -1\,\%\\\midrule
+\multirow{6}{3.1cm}{E01 (estrés hasta 300 usuarios, 5 min)} & Peticiones & 24 771 & 24 320 & -2\,\%\\
+ & Errores & 13 (0,05\,\%) & 0 (0,00\,\%) & ---\\
+ & Mediana (ms) & 38 & 50 & +32\,\%\\
+ & p95 (ms) & 490 & 710 & +45\,\%\\
+ & p99 (ms) & 79 000 & 88 000 & +11\,\%\\
+ & Peticiones/s & 80,8 & 79,3 & -2\,\%\\\midrule
+\end{longtable}}

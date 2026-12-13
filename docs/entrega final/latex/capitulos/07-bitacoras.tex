@@ -1,0 +1,85 @@
+\chapter{Bitácoras de uso de IA}\label{cap:bitacoras}
+
+El requerimiento RNF16 exige una bitácora de uso de inteligencia artificial en cada una de las cuatro entregas. Este capítulo reúne las de los tres integrantes, ordenadas por fase y, dentro de cada fase, por integrante, con la plantilla del enunciado: fecha, integrante, herramienta, tarea o actividad apoyada, resumen del \emph{prompt}, nivel de intervención humana y resultado o aprendizaje. El nivel de intervención indica cuánto modificó la persona lo que generó la IA: \textbf{bajo} (se usó casi tal cual), \textbf{medio} (se ajustó) o \textbf{alto} (se guió, se corrigió o se rehízo en buena parte).
+
+\section{Cómo se compiló este capítulo}
+
+\begin{itemize}
+  \item Las filas de las Entregas~1 y~2 son las de los documentos entregados en esas fases \cite{e1,e2}, transcritas sin cambios de fondo.
+  \item Las filas de la Entrega~3 provienen de \cod{bitacoras-ia/entrega-3-borrador.md} del repositorio. Las de Mateo Falla las registró él; las de Luis Saraza coinciden con las de su archivo \cod{bitacoras\_Luis.pdf}; las de Brayan Collazos se redactaron a partir de su historial de \emph{commits} y de sus sesiones de trabajo.
+  \item Las filas de la Entrega~4 de Mateo Falla son las de su bitácora de la Entrega~4 (12/12/2026); las de Brayan Collazos se redactaron para este documento a partir de los mensajes y del trabajo realizado.
+\end{itemize}
+
+\begin{porrevisar}[Huecos y propuestas que los integrantes deben confirmar]
+\begin{itemize}
+  \item \textbf{Luis Saraza no tiene filas de la Entrega~4.} Su informe de rendimiento final es del 12/12/2026, pero no registró en la bitácora las interacciones de esta fase (adaptar sus quince pruebas a la guía y correr los resultados finales). Se deja el hueco señalado y no se rellena.
+  \item \textbf{Mateo Falla no tiene filas del 22 y 23 de noviembre.} Su historial muestra ese trabajo (el manual de instalación, correcciones del cliente web y de las notas de Kubernetes), pero su bitácora de la Entrega~3 termina el 21/11. Si usó IA en esos cambios, falta registrarlo.
+  \item \textbf{Los niveles de intervención de Brayan Collazos de las Entregas~3 y~4 son propuestos}, redactados a partir del historial y no por él; debe confirmarlos o cambiarlos antes de entregar. Lo mismo vale para la reflexión de la Entrega~3 (sección~\ref{sec:refl-e3}).
+  \item El periodo de la Entrega~3 (27/10 a 19/11/2026) es una suposición del borrador; las filas llegan hasta el 23/11. La Entrega~4 cubre desde esa fecha hasta el 12/12/2026.
+\end{itemize}
+\end{porrevisar}
+
+\section{Resumen cuantitativo}
+
+\input{generado/bit-resumen}
+
+Más de nueve de cada diez interacciones usaron Claude (Claude Code); la Entrega~1 fue la única con otras herramientas (ChatGPT y Gemini). La mayor parte de las filas son de nivel medio: se acepta una primera versión de la IA y se ajusta. Las de nivel alto aparecen sobre todo donde había que integrar con el sistema real (pruebas contra los servicios, diagnósticos) o donde la IA no logró limitar el alcance sola (los contratos de API de la Entrega~2).
+
+\begin{landscape}
+\section{Entrega 1: investigación y fundamentación}
+\input{generado/bit-e1}
+\end{landscape}
+
+\paragraph{Reflexión final de la fase \cite{e1}.} «En esta fase delegamos a la IA tareas de exploración y redacción inicial: la búsqueda de sistemas de referencia, los borradores de la justificación arquitectónica y del caso de estudio, la propuesta de requerimientos adicionales y, al final, una revisión de cumplimiento del documento. Lo hicimos porque una primera versión rápida nos permitía discutir sobre algo concreto y dedicar el tiempo a decidir. Aprendimos que la calidad de la respuesta depende de lo específico del prompt: cuando no fijamos límites, las herramientas propusieron alcances excesivos y contenido ajeno al caso, como una referencia a facturación que no hace parte del sistema. También detectamos limitaciones concretas: versiones de software que ya habían cambiado al momento de la entrega, citas sin referencia completa y argumentos genéricos que no se ajustaban a El Montañero. Para verificar, contrastamos cada dato de los sistemas analizados con su documentación oficial, revisamos cada requerimiento sugerido frente al enunciado y a nuestra capacidad real en un semestre, y ajustamos las propuestas tecnológicas a las herramientas efectivamente vistas en clase antes de incorporarlas al documento.»
+
+\begin{landscape}
+\section{Entrega 2: diseño y arquitectura}
+\input{generado/bit-e2}
+\end{landscape}
+
+\paragraph{Reflexión final de la fase \cite{e2}.} «En esta fase usamos la IA como asistente de diseño. Le delegamos el dibujo de los diagramas a partir de las entidades de la primera entrega, la redacción de los contratos de API y la organización del documento, porque son productos extensos que siguen convenciones conocidas. Sin embargo, la IA no fue capaz de definir bien todo el documento: fue necesario un nivel de intervención considerable, puesto que en varias respuestas había errores. Para verificar lo generado, revisamos cada diagrama y cada tabla frente a la primera entrega y al enunciado, y pedimos correcciones hasta que coincidieran. Esto demuestra que la IA es una gran herramienta de apoyo, pero todavía necesita filtros humanos para garantizar el correcto cumplimiento de las tareas asignadas, porque a veces simplemente hace lo que entiende, cosa que no siempre está en concordancia con lo que el usuario tiene en mente.»
+
+\begin{landscape}
+\section{Entrega 3: implementación y despliegue}
+
+En esta fase la IA pasó de dibujar y redactar a \emph{implementar}: los servicios se construyeron a partir de los contratos de la Entrega~2, y la herramienta en todas las filas es Claude (Claude Code).
+
+\subsection{Brayan David Collazos Escobedo}
+\input{generado/bit-e3-brayan}
+
+\subsection{Luis Alejandro Saraza Marín}
+\input{generado/bit-e3-luis}
+
+\subsection{Mateo Falla Muñoz}
+\input{generado/bit-e3-mateo}
+\end{landscape}
+
+\subsection{Reflexión de la fase}\label{sec:refl-e3}
+
+\paragraph{Reflexión de Mateo Falla.} «En esta fase usé la IA como herramienta de apoyo, tanto en temas conceptuales como de desarrollo y lógica, para escribir mis tres microservicios a partir de los contratos de la Entrega 2. Me reservé una serie de decisiones, como las librerías, las reglas que el contrato no definía y todo lo que tocara archivos compartidos o código de mis compañeros. Las reglas que fijé al inicio (no hacer commits, no ejecutar generadores, preguntar antes de suponer) me obligaron a entender cada paso antes de confirmarlo. La IA cometió errores que solo aparecieron al ejecutar: un orden equivocado en las pruebas de rendimiento, una corrida sobre datos contaminados y un commit con archivos de otro servicio. Los detectamos porque nada se dio por hecho sin probarlo, primero con pruebas automáticas y luego con los servicios reales en contenedores. Aprendí que las pruebas con simulaciones no reemplazan la integración real y que un resultado de rendimiento no vale sin decir sobre qué datos y en qué entorno se midió.»
+
+\paragraph{Reflexión de Brayan Collazos (propuesta, a confirmar por él).} «En esta fase usamos la IA como implementadora de servicios con contratos ya definidos, como revisora de lo que hicieron los demás integrantes y como apoyo para probar el sistema completo. Los contratos de la Entrega 2 fueron la referencia constante: lo que no estaba en ellos se anotó como decisión para que alguien lo confirmara. Lo que más se repitió fue que lo generado parecía correcto hasta que se ejecutó contra algo real: un fallo de integración entre servicios que las pruebas de cada uno no veían, un \emph{docker-compose} que no arrancaba, manifiestos de Kubernetes que el clúster rechazó y un kardex que se vuelve lento con muchos datos. Por eso el criterio que se fue consolidando fue no dar por terminado nada sin ejecutarlo: primero con pruebas unitarias, luego con los servicios reales y finalmente en Kubernetes. También conviene dejar escrito lo que \emph{no} se verificó (correo real, rendimiento por el Gateway), para no afirmarlo sin evidencia. Otra regla fue que el equipo decide lo que entra: las herramientas nuevas se consultaron antes de instalarlas, los cambios que tocaban código de otros integrantes se explicaron en el \emph{pull request} y se evitó mezclar en un mismo \emph{commit} servicios distintos.»
+
+\begin{landscape}
+\section{Entrega 4: documentación final y rendimiento}
+
+\subsection{Mateo Falla Muñoz}
+\input{generado/bit-e4-mateo}
+
+\subsection{Luis Alejandro Saraza Marín}
+
+\begin{porrevisar}[Sin registro]
+No hay filas de bitácora de la Entrega~4 de Luis Saraza. Su informe de rendimiento final (12/12/2026) muestra que adaptó sus quince pruebas a la guía del taller y corrió los resultados definitivos; esas interacciones, si usó IA, deben registrarse con la plantilla anterior.
+\end{porrevisar}
+
+\subsection{Brayan David Collazos Escobedo}
+\input{generado/bit-e4-brayan}
+\end{landscape}
+
+\subsection{Reflexión de la fase}
+
+\paragraph{Reflexión de Mateo Falla.} «En esta entrega la IA dejó de ser solo un apoyo para escribir código y se volvió una herramienta para medir, diagnosticar y comprobar. Las tres tareas tuvieron algo en común: el problema no estaba donde parecía. Los reportes que fallaban bajo carga no tenían un error de lógica, sino una forma de pedir los datos que no escalaba. El punto de quiebre que marcaba el informe no existía: era un efecto de cómo Locust calcula los percentiles. Y el Gateway que “no escalaba” en Kubernetes estaba bien: la prueba lo medía mal. La IA fue muy útil para proponer hipótesis, revisar los datos con rapidez y explicar resultados técnicos en términos que pude entender y defender. También se equivocó: su primera propuesta de optimización era incompleta, y algunas conclusiones solo se sostuvieron después de volver a medir. Por eso mantuve las mismas reglas de las entregas anteriores. Las decisiones importantes las tomé yo, como elegir entre caché y paralelo o autorizar cambios en archivos de mis compañeros. Ningún cambio se dio por bueno sin una prueba que lo respaldara (el antes y el después, las pruebas de funcionamiento y el despliegue en Kubernetes). Lo más valioso que me llevo del proyecto es que la IA acelera el trabajo, pero no reemplaza el criterio. Entender por qué falla algo, medirlo con un experimento controlado y verificarlo en un entorno real siguen siendo responsabilidad de quien desarrolla.»
+
+\begin{nota}[Sobre los \emph{prompts} resumidos]
+Los resúmenes de \emph{prompt} de las filas de la Entrega~4 de Brayan reproducen casi literalmente sus mensajes de la sesión de trabajo del 12/12/2026 (las pausas, las preguntas intermedias y las confirmaciones se omiten). Los resultados citan lo que se pudo comprobar: números de \emph{pull request}, conteos de pruebas y salidas de los comandos.
+\end{nota}

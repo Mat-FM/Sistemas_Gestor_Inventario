@@ -1,0 +1,30 @@
+{\scriptsize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}p{0.062\linewidth}p{0.15\linewidth}p{0.21\linewidth}p{0.046\linewidth}p{0.477\linewidth}@{}}
+\caption{Entrega 3: interacciones de Luis Alejandro Saraza Marín (herramienta: Claude Code).}\label{tab:bit-e3-luis}\\
+\toprule
+\textbf{Fecha} & \textbf{Tarea o actividad apoyada} & \textbf{Prompt utilizado (resumen)} & \textbf{Nivel} & \textbf{Resultado y aprendizaje}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Fecha} & \textbf{Tarea o actividad apoyada} & \textbf{Prompt utilizado (resumen)} & \textbf{Nivel} & \textbf{Resultado y aprendizaje}\\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+12/11 -- 15/11 & \textbf{ms-compras} en Express y PostgreSQL: órdenes de compra con número consecutivo, recepción total o parcial, devoluciones a proveedor, idempotencia y cortacircuito hacia ms-inventario y ms-notificaciones (PR \#12). & Implementar ms-compras según la Tabla 10 y los contratos de la Entrega 2 (RF06, RF13, RNF17, RNF18),con pruebas y un simulador de los otros servicios para desarrollar sin ellos. & Medio & 40 pruebas en 5 archivos (órdenes, recepciones simultáneas y con fallos, devoluciones, cortacircuito, /health y /docs), Dockerfile y CI con cobertura mínima del 60 \%. Aprendizaje: el simulador permitió avanzar sin ms-inventario, pero no reemplaza probar contra el servicio real\\
+\midrule
+16/11 & \textbf{ms-notificaciones} en Flask y PostgreSQL: las seis rutas de la Tabla 11, alertas sin duplicar, preferencia de correo, configuración de alertas, revisión diaria de vencimientos y stock bajo, y envío por correo (PR \#12). & Implementar ms-notificaciones según la Tabla 11 (RF09, RF17), con el mismo esquema de ms-compras: configuración por entorno, registros JSON, errores comunes y pruebas. & Medio & 61 pruebas, entre ellas la revisión diaria con ms-inventario caído y los fallos del correo; un índice único evita duplicar alertas sin leer cuando llegan avisos a la vez. Dockerfile con Gunicorn y CI con cobertura mínima del 60 \%.\\
+\midrule
+15/11 -- 16/11 & \textbf{docker-compose.yml}: se agregaron ms-compras, ms-notificaciones y ms-inventario conectados entre sí, con un contenedor que aplica las migraciones de ms-inventario antes de arrancarlo. & Agregar al compose los servicios que ya tenían Dockerfile, con las direcciones reales de la red (RNF14) y sin migrar al arrancar cuando hay varias copias. & Medio & Los tres servicios arrancaron conectados y se usaron para las pruebas de integración y de rendimiento. Aprendizaje: con varias copias de un servicio, las migraciones van en un paso aparte que termina antes de arrancarlas.\\
+\midrule
+16/11 & \textbf{Correcciones de ms-compras y ms-notificaciones} tras probarlos contra los servicios reales (PR \#12). & Corregir lo que falló contra ms-inventario real y probar los casos de concurrencia que las pruebas no cubrían. & Alto & Un lote siempre viaja con su fecha de vencimiento; las alertas incluyen el último día de anticipación (\cod{vence\_\allowbreak{}antes\_\allowbreak{}de} es estricto); la recepción usa una sola conexión para no agotar el pool con 25 recepciones simultáneas; la anulación toma el mismo candado que la recepción; pool lleno responde 503 y orden ocupada 409. Aprendizaje: los simuladores deben comportarse como el servicio real, o esconden errores.\\
+\midrule
+16/11 & \textbf{15 pruebas de rendimiento con Locust} de ms-compras (C01–C09) y ms-notificaciones (N01–N06) (RNF06, RNF11). & Definir 15 pruebas de carga, escritura, integración, contención, estrés y pico frente a RNF06, en modo directo y por el Gateway. & Medio & Quedaron el código, el ejecutor y el resumen frente a RNF06 en \cod{performance-tests/\allowbreak{}luis-saraza/\allowbreak{}}. Solo se corrió la comprobación rápida (10 usuarios, 30 s), que no vale como resultado; ver la fila del 21/11.\\
+\midrule
+21/11 & \textbf{Revisión de que el sistema completo funcione y se conecte.} & Revisar que el proyecto funcione y que se conecten todos los microservicios. & Alto & La IA levantó todo y probó un flujo de compra por el Gateway, pero antes amplió el \cod{docker-compose.yml} de la rama de Luis, que estaba desactualizada: ese trabajo ya estaba en \cod{main} (PR \#14 y \#15). Al pedirle revisar las ramas y los PR se descartó lo hecho, se actualizó la rama a \cod{main} y los smoke-tests del equipo pasaron 53 de 53. Aprendizaje: revisar las ramas y los PR antes de construir algo nuevo.\\
+\midrule
+21/11 & \textbf{Revisión y corrección de las 15 pruebas de rendimiento.} & Revisar las 15 pruebas de rendimiento de ms-compras y ms-notificaciones y corregir lo que falle. & Alto & Se halló que en modo Gateway las pruebas se quedaban esperando sin hacer ninguna petición (un candado que la preparación volvía a pedir); se corrigió con un candado reentrante y se comprobó en los dos modos. También se corrigieron los lotes de la preparación, que con nombres fijos respondían 409 al repetir la corrida. Aprendizaje: un modo que nunca se ejecutó no está probado.\\
+\midrule
+21/11 & \textbf{Resultados preliminares de las 15 pruebas.} & Correr las 15 con los usuarios de cada escenario y menos duración, como resultado preliminar. & Medio & Las 15 en modo directo, con los usuarios de cada escenario y 1 minuto por prueba (\cod{RESULTADOS.md}). Las 8 de consulta cumplen RNF06 con p95 de 9 a 15 ms y errores de 0 a 0,05 \%; las 7 de referencia quedan dentro del umbral (la más lenta, C08 con recepciones simultáneas sobre la misma orden, p95 de 380 ms). Los 14 errores de N01–N06 fueron conexiones cortadas sin respuesta, 11 de ellos en el pico de 200 usuarios. Falta medir por el Gateway. Aprendizaje: un resultado preliminar debe decir cómo se midió para no confundirlo con el definitivo.\\
+\midrule
+\end{longtable}}

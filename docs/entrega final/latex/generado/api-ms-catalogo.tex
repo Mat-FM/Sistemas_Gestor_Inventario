@@ -1,0 +1,28 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-catalogo (Laravel) (Tabla 7 de la Entrega 2).}\label{tab:api-ms-catalogo}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}productos} & Todos & Buscar productos & 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}productos/\allowbreak{}\{id\}} & Todos & Consultar producto & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}productos} & ADM & Crear producto & 404, 409, 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}productos/\allowbreak{}\{id\}} & ADM & Actualizar producto & 404, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}productos/\allowbreak{}\{id\}/\allowbreak{}inactivar} & ADM & Inactivar producto & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}productos/\allowbreak{}\{id\}/\allowbreak{}activar} & ADM & Activar producto & 404\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}categorias} & Todos & Listar categorías & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}categorias/\allowbreak{}\{id\}} & Todos & Consultar categoría & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}categorias} & ADM & Crear categoría o subcategoría & 404, 409, 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}categorias/\allowbreak{}\{id\}} & ADM & Actualizar categoría & 404, 409, 422\\
+DELETE & \texttt{/\allowbreak{}api/\allowbreak{}categorias/\allowbreak{}\{id\}} & ADM & Eliminar categoría & 404, 409\\
+\end{longtable}

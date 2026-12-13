@@ -1,0 +1,40 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-inventario (Express) (Tabla 9 de la Entrega 2).}\label{tab:api-ms-inventario}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}bodegas} & Todos & Listar bodegas & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}bodegas/\allowbreak{}\{id\}} & Todos & Obtener una bodega & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}bodegas} & ADM & Crear una bodega & 400, 403, 409, 413, 415, 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}bodegas/\allowbreak{}\{id\}} & ADM & Actualizar una bodega & 400, 403, 404, 413, 415, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}bodegas/\allowbreak{}\{id\}/\allowbreak{}inactivar} & ADM & Inactivar una bodega & 400, 403, 404, 413, 415\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}bodegas/\allowbreak{}\{id\}/\allowbreak{}activar} & ADM & Reactivar una bodega & 400, 403, 404, 413, 415\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}saldos} & Todos & Listar saldos por producto y bodega & 403, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}saldos/\allowbreak{}bajo-umbral} & ADM & Productos por debajo de su stock mínimo & —\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}umbrales} & ADM & Listar umbrales de stock mínimo & 403, 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}umbrales/\allowbreak{}\{id\_producto\}} & ADM & Crear o actualizar el umbral de un producto & 400, 403, 404, 413, 415, 422, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}movimientos} & ADM, OPE & Registrar un movimiento & 400, 403, 404, 409, 413, 415, 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}movimientos} & ADM, CON, OPE & Consultar el kardex & 403, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}movimientos/\allowbreak{}\{id\}} & ADM, CON, OPE & Obtener un movimiento & 403, 404\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}lotes} & ADM, OPE & Listar lotes & 403, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}lotes/\allowbreak{}sugerencia-salida} & ADM, OPE & Sugerir de qué lotes sacar una cantidad (FEFO) & 403, 409, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}traslados} & ADM, OPE & Crear un traslado (envío) & 400, 403, 404, 409, 413, 415, 422, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}traslados/\allowbreak{}\{id\}/\allowbreak{}recepcion} & ADM, OPE & Recibir un traslado & 400, 403, 404, 409, 413, 415, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}traslados} & ADM, OPE & Listar traslados & 403, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}conteos} & ADM & Programar un conteo físico & 400, 403, 404, 409, 413, 415, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}conteos} & ADM, OPE & Listar conteos & 403, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}conteos/\allowbreak{}\{id\}} & ADM, OPE & Obtener un conteo con sus líneas & 403, 404\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}conteos/\allowbreak{}\{id\}/\allowbreak{}detalles} & ADM, OPE & Registrar las cantidades contadas & 400, 403, 404, 409, 413, 415, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}conteos/\allowbreak{}\{id\}/\allowbreak{}aprobacion} & ADM & Aprobar un conteo y ajustar el inventario & 400, 403, 404, 409, 413, 415, 422\\
+\end{longtable}

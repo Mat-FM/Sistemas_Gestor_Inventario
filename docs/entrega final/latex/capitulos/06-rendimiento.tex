@@ -1,0 +1,321 @@
+\chapter{Pruebas de rendimiento}\label{cap:rendimiento}
+
+% Valores provisionales: si falta la campaña, el documento compila y las cifras salen marcadas.
+\IfFileExists{generado/rend-pendientes.tex}{\input{generado/rend-pendientes}}{}
+\IfFileExists{generado/rend-datos.tex}{\input{generado/rend-datos}}{}
+\newcommand{\sinDatos}[1]{\begin{porrevisar}[Pendiente de datos]#1\end{porrevisar}}
+
+Cada integrante diseñó, ejecutó y documentó quince pruebas de rendimiento sobre los componentes a su cargo (RNF06, RNF11), con las tres tipologías que pide la guía del taller de Locust: \textbf{carga} (el uso esperado), \textbf{estrés} (más usuarios de los que el sistema soporta, para hallar su límite) y \textbf{capacidad} (una hora cerca del máximo estable, para ver si se degrada). Este capítulo presenta las de Brayan Collazos con todo detalle, incluida una comparación antes y después de una optimización y un experimento sobre el límite del sistema, y resume las de Mateo Falla y Luis Saraza, que están en sus propios informes de la Entrega~4.
+
+\section{Alcance y criterio de aceptación}
+
+\begin{itemize}
+  \item \textbf{Componentes medidos por Brayan:} el API Gateway (pruebas \cod{G01} a \cod{G06}) y \cod{ms-inventario} (\cod{I01} a \cod{I06}), más tres pruebas sobre una misma mezcla de operaciones: carga (\cod{M01}), estrés (\cod{E01}) y capacidad (\cod{S01}).
+  \item \textbf{Criterio RNF06} (Entrega~1): las consultas responden en menos de 2~s en el percentil 95 (p95) y con menos de 1~\% de errores, con 50 usuarios simultáneos durante 5 minutos. Siete pruebas (\cod{G01}--\cod{G04} e \cod{I01}--\cod{I03}) verifican exactamente eso; las demás se comparan con el mismo umbral como referencia.
+  \item \textbf{Qué cuenta como error:} cualquier estado inesperado (por ejemplo un 409 en lugar de un 201) y cualquier respuesta cuyo cuerpo no cumple lo esperado (un listado vacío donde debía haber datos). Así no se cuenta como éxito lo que no lo es: un 200 con el cuerpo equivocado también es un error.
+\end{itemize}
+
+\section{Entorno y metodología}
+
+\begin{itemize}
+  \item \textbf{Herramienta:} Locust 2.31.8 (imagen oficial \cod{locustio/locust}), ejecutada dentro de la red de contenedores del sistema, porque los microservicios no publican puertos (RNF09).
+  \item \textbf{Equipo:} MacBook con chip Apple M5 Pro, 24~GB de RAM, macOS 27.2.1; Docker Desktop 29.8.2 con 15 CPU y 7,7~GiB de memoria para la máquina virtual. Locust corre en el mismo equipo que el sistema, y el equipo no se usó para otra cosa durante la campaña (sin sueño, con \cod{caffeinate}).
+  \item \textbf{Sistema:} pila Docker Compose nueva con el código integrado de \cod{develop} (\cod{eef0236}), creada con \cod{smoke-tests/ejecutar.sh --conservar}; los 15 contenedores sanos y las 65 pruebas de funcionamiento sin límites en verde antes de medir. Los límites de peticiones del Gateway (RNF19) se subieron para medir los servicios y no el limitador.
+  \item \textbf{Vía:} \cod{G01}--\cod{G06} y la mezcla pasan por el Gateway, como un cliente real (inicio de sesión y JWT); \cod{I01}--\cod{I06} van directo a \cod{ms-inventario}, para aislar su costo del del Gateway.
+  \item \textbf{Usuarios simulados:} cada uno espera de 1 a 2~s entre operaciones, como una persona usando la interfaz; por eso el número de usuarios no es igual al de peticiones por segundo.
+  \item \textbf{Orden:} primero las consultas, luego la mezcla (carga, estrés, capacidad) y al final las escrituras, que agrandan las tablas. Se corren todas en una sola pila y con su duración completa (unas 2~h 20~min).
+  \item \textbf{Calibración:} \cod{E01} se corre antes que \cod{S01}; la capacidad se mide con el 70~\% de los usuarios de la meseta de \cod{E01}, cerca del máximo estable y no del quiebre.
+  \item \textbf{Registro de recursos:} \cod{recursos.sh} guarda el uso de CPU y memoria de cada contenedor cada pocos segundos, durante toda la campaña.
+\end{itemize}
+
+\IfFileExists{generado/rend-parametros.tex}{\input{generado/rend-parametros}}{\sinDatos{Falta \cod{generado/rend-parametros.tex}.}}
+
+\section{Resultados de carga}
+
+\IfFileExists{generado/rend-tabla15.tex}{\input{generado/rend-tabla15}}{\sinDatos{Falta \cod{generado/rend-tabla15.tex} (se genera al terminar la campaña).}}
+
+En total se completaron \TotalPeticiones{} peticiones con \TotalErrores{} errores. Las siete consultas obligatorias (RNF06) cumplen con holgura: su p95 va de \PTresMinObligatorias{} a \PTresMaxObligatorias{}~ms, es decir, más de cien veces por debajo del límite de 2\,000~ms.
+
+\paragraph{Lo que dicen los números.}
+\begin{itemize}
+  \item Las pruebas directas a \cod{ms-inventario} (\cod{I01}--\cod{I03}) son las más rápidas, y las del Gateway agregan unos pocos milisegundos: el costo de verificar el token, releer al usuario en su base, aplicar el límite y reenviar.
+  \item \cod{G06} (inicio de sesión) es lento a propósito: bcrypt cuesta cientos de milisegundos por intento, y solo se prueba con pocos usuarios.
+  \item \cod{I06} (muchas salidas sobre el mismo saldo) mide la contención: los usuarios hacen fila por el candado del saldo y nunca se vende más de lo que hay.
+  \item \cod{I05} verifica la idempotencia bajo reintentos: repetir la misma clave devuelve la respuesta original sin duplicar movimientos.
+\end{itemize}
+
+\section{Estrés (E01): hasta dónde llega el sistema}\label{sec:estres}
+
+\cod{E01} aplica la mezcla de operaciones con una rampa de 2 usuarios nuevos por segundo hasta 300, durante 5 minutos. Busca dos cosas: el \emph{punto de quiebre} (el primer momento en que el p95 pasa de 2~s o los errores de 1~\% de forma sostenida) y la \emph{meseta de rendimiento} (el momento en que las peticiones por segundo dejan de crecer aunque sigan llegando usuarios).
+
+\begin{figure}[H]
+\centering
+\IfFileExists{generado/rend-e01.csv}{%
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2,vertical sep=0.5cm,x descriptions at=edge bottom},
+  width=0.94\linewidth,height=4.3cm,xmin=0,grid=major,grid style={lineagris!60},tick label style={font=\footnotesize\sffamily},
+  label style={font=\footnotesize\sffamily}]
+\nextgroupplot[ylabel={usuarios simulados},ymin=0]
+\addplot[selva,line width=1pt] table[col sep=comma,x=t,y=usuarios]{generado/rend-e01.csv};
+\nextgroupplot[ylabel={peticiones/s},xlabel={segundos desde el inicio},ymin=0]
+\addplot[azulnota,line width=1pt] table[col sep=comma,x=t,y=rps]{generado/rend-e01.csv};
+\draw[ambar,dashed,line width=0.9pt] (axis cs:\EMesetaSegundosInt,0) -- (axis cs:\EMesetaSegundosInt,\ERpsMax);
+\node[font=\scriptsize\sffamily,anchor=north west,text=madera] at (axis cs:\EMesetaSegundosInt,\ERpsMax) {meseta: \EMesetaUsuarios{} usuarios, \EMesetaRps{} pet./s};
+\end{groupplot}
+\end{tikzpicture}}{\sinDatos{Falta \cod{generado/rend-e01.csv}.}}
+\caption{E01: usuarios simulados y peticiones por segundo (media móvil de 10~s). La línea punteada marca la meseta.}\label{fig:e01}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Punto de quiebre:} \EPuntoDeQuiebre{} por p95 ni por errores: llegó a \EUsuariosMax{} usuarios, completó \EPeticiones{} peticiones con \EErrores{} errores y un p95 de \EPTres{}~ms.
+  \item \textbf{Meseta de rendimiento:} a los \EMesetaSegundos{}~s, con \EMesetaUsuarios{} usuarios, las peticiones por segundo dejaron de crecer (\EMesetaRps{} pet./s; máximo \ERpsMax{}). Los usuarios de más no fallan: \textbf{esperan turno}. No cuentan en el p95 porque sus peticiones tardan en completarse, pero aparecen en la petición más lenta (\EMaxSeg{}~s).
+  \item \textbf{Dónde esperan:} con 150 procesos de Apache (\cod{mpm\_prefork}) ocupados, los demás esperan en cola; el registro lo anuncia con \cod{AH00161: server reached MaxRequestWorkers}. MySQL acepta 151 conexiones. Se descartaron como causa el uso de una sola cuenta de usuario, el \emph{keep-alive} y el generador de carga (en la corrida del 23 de noviembre, donde se hicieron estas comprobaciones, Locust usó cerca del 6~\% de CPU).
+  \item \textbf{Qué no se sabe:} por qué el ritmo sostenido es de unas 95 peticiones por segundo. La espera en cola explica que los usuarios de más tarden, pero el experimento de la sección~\ref{sec:limites} mostró que subir esos topes no sube el ritmo. Ningún contenedor está saturado (en esta corrida el Gateway usó entre 1,3 y 1,7 núcleos de los 15 disponibles y su base de datos menos de uno).
+  \item \textbf{Consecuencia para el autoescalado:} como la CPU no se satura, el autoescalado por CPU (RNF05) no se activaría por este límite. Qué métrica usar en su lugar depende de la causa, que sigue sin identificar (capítulo~\ref{cap:conclusiones}).
+\end{itemize}
+
+\section{Capacidad (S01): una hora cerca del máximo estable}
+
+\cod{S01} mantiene la misma mezcla con \SUsuarios{} usuarios (el 70~\% de la meseta de \cod{E01}) durante 60 minutos, para ver si el sistema se degrada con el tiempo. Completó \SPeticiones{} peticiones con \SErrores{} errores y un p95 global de \SPTres{}~ms: \textbf{sostuvo la carga durante la hora completa sin un solo error}. Lo que cambia es la latencia:
+
+\begin{itemize}
+  \item Con la mediana del p95 de cada minuto, la primera mitad (minutos \SMinutosPrimera) está en \SMedA{}~ms y la segunda (minutos \SMinutosSegunda) en \SMedB{}~ms.
+  \item El cambio no es una subida suave sino \textbf{picos}: \SPicos{} de los \SMinutosTotal{} minutos superan tres veces la mediana de la primera mitad, el primero en el minuto \SPrimerPico{} y el máximo en \SPicoMax{}~ms. Entre pico y pico el p95 vuelve a valores normales.
+  \item En la peor ventana (minutos \SPeorVentana) el p95 fue de \SPeorVentanaPjf{}~ms y el ritmo bajó a \SPeorVentanaRps{} pet./s, frente a los \SRpsTipico{} habituales.
+\end{itemize}
+
+\paragraph{Qué puede estar pasando (sin afirmar más de lo medido).}
+La comparación del primer y el último 10~\% de la meseta, que usa \cod{resumen.py}, da \SPInicio{} a \SPFinal{}~ms (\SCambioP{}~\%) y llevaría a concluir «se degrada con el tiempo»; con la serie por minuto esa lectura es demasiado simple, porque el último tramo cae justo sobre picos. Hay dos explicaciones y la corrida no alcanza para separarlas:
+\begin{enumerate}
+  \item \emph{Crecimiento de los datos.} La mezcla escribe movimientos (el kardex y los saldos crecen durante la hora) y Mateo Falla atribuyó a esto la subida de su propia prueba de capacidad (sección~\ref{sec:mateo}). A favor: la subida aparece en la segunda mitad y en todas las operaciones. En contra: el p95 no crece de forma continua, vuelve a valores normales entre picos.
+  \item \emph{Perturbación del equipo.} Las pruebas corrieron en un portátil con Docker Desktop. En la peor ventana, los contenedores que la mezcla no usa (\cod{ms-compras}, \cod{ms-proveedores} y \cod{ms-reportes}, sin peticiones) pasaron de \SOciososResto{}~\% a \SOciososVentana{}~\% de CPU, es decir, \emph{todo} el entorno se agitó al mismo tiempo, no solo los servicios cargados. Eso apunta a la máquina anfitriona y no a un defecto del sistema.
+\end{enumerate}
+Una sola corrida no permite repartir la causa entre las dos. Lo que sí está medido: en ningún minuto el p95 superó 1~s ni hubo errores, y la petición más lenta de toda la hora tardó \SMaxSegCap{}~s. Para zanjarlo habría que repetir \cod{S01} en un equipo dedicado y registrar el número de movimientos de la base al inicio y al final.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{generado/rend-s01.csv}{%
+\begin{tikzpicture}
+\begin{axis}[width=0.94\linewidth,height=4.6cm,xmin=0,ymin=0,grid=major,grid style={lineagris!60},xlabel={minuto de la prueba},ylabel={p95 (ms)},
+  tick label style={font=\footnotesize\sffamily},label style={font=\footnotesize\sffamily}]
+\addplot[selva,line width=1pt] table[col sep=comma,x=minuto,y=p95]{generado/rend-s01.csv};
+\end{axis}
+\end{tikzpicture}}{\sinDatos{Falta \cod{generado/rend-s01.csv}.}}
+\caption{S01: p95 de todas las operaciones por minuto, con \SUsuarios{} usuarios durante 60 minutos.}\label{fig:s01}
+\end{figure}
+
+\begin{nota}[Cómo leer la tendencia de S01]
+En una prueba larga el p95 no depende solo del sistema: depende de los datos. La mezcla escribe movimientos y el kardex que lee cada usuario crece durante la hora, así que un aumento lento del p95 puede deberse al volumen de datos y no a una fuga de memoria. Mateo Falla lo observó en su propia corrida (sección~\ref{sec:mateo}). Por eso la lectura de una prueba larga debe mirar la serie por minuto y no solo el principio y el final, y contrastarse con el uso de recursos de los contenedores que no participan en la prueba.
+\end{nota}
+
+\IfFileExists{generado/rend-recursos.tex}{\input{generado/rend-recursos}}{\sinDatos{Falta \cod{generado/rend-recursos.tex}.}}
+
+El contenedor con más uso de procesador es el API Gateway: por él pasan todas las peticiones y en cada una relee al usuario y escribe el contador del límite en MySQL. Su mediana fue de \GwCpuMediana{}~\% de un núcleo, con picos de \GwCpuMax{}~\%.
+
+\section{Comparación antes y después de una optimización}\label{sec:antesdespues}
+
+\subsection{El defecto y la corrección}
+
+Al correr las pruebas de rendimiento del Gateway apareció un error que ninguna prueba unitaria veía: un pequeño porcentaje de peticiones válidas respondía \cod{500 ERROR\_INTERNO}. El registro mostraba la causa: \cod{SQLSTATE[40001]: 1213 Deadlock found} al hacer \cod{insert ignore into cache ... :timer}. El Gateway guarda en MySQL (\cod{CACHE\_STORE=database}) el contador del límite de peticiones para que sus copias lo compartan, y dos peticiones que crean la misma fila del contador a la vez pueden provocar un \emph{deadlock} de InnoDB, que MySQL resuelve abortando una de las dos. Sin reintento, el Gateway convertía ese aborto transitorio en un 500 para el usuario.
+
+La corrección (\emph{pull request} \#33) es un almacén de caché propio, \cod{DatabaseStoreConReintento}, que repite hasta 4 veces las escrituras abortadas por un \emph{deadlock} (\cod{1213} o \cod{40001}), con una espera corta y aleatoria, y deja un aviso \cod{deadlock\_reintentado} por cada reintento. No reintenta dentro de una transacción abierta ni los \cod{Lock wait timeout}. Se escribieron primero las pruebas (11, con una conexión SQLite que falla como MySQL; 4 fallan sin el reintento).
+
+\subsection{Cómo se midió}
+
+Se repitieron \cod{G02} (usuarios y roles), \cod{M01} (carga mixta) y \cod{E01} (estrés), con su duración completa, sobre la \textbf{misma pila, los mismos usuarios, el mismo ritmo de llegada y el mismo equipo} (la base de datos sí crece entre una fase y otra). Solo cambió la imagen del Gateway: primero la versión anterior a la corrección (la del commit \cod{9d21960}, que difiere de la actual únicamente en el almacén con reintento, su prueba y el README) y después la versión actual. Se guardó el registro del contenedor del Gateway de cada fase para contar los 500 y los \emph{deadlocks}. La primera vez que se intentó la fase «después» falló por un problema del Docker del equipo, que no pudo detener el contenedor del Gateway: las tres pruebas dieron 0 peticiones y se descartaron. Se repitió después del experimento de la sección~\ref{sec:limites}, con el Gateway recreado y comprobado con un inicio de sesión real antes de medir.
+
+\IfFileExists{generado/rend-antes-despues.tex}{\input{generado/rend-antes-despues}}{\sinDatos{Falta \cod{generado/rend-antes-despues.tex}: la comparación se genera al terminar la fase «antes/después» de la campaña.}}
+
+\IfFileExists{generado/rend-deadlocks.tex}{\input{generado/rend-deadlocks}}{}
+
+\subsection{Interpretación}
+
+\textbf{Lo que muestra el registro del Gateway.} Antes del arreglo hubo \AntRfaa{} respuestas \cod{500} (\AntMabErr{} en \cod{M01} y \AntEabErr{} en \cod{E01}; ninguna en \cod{G02}) y \AntDeadSin{} errores \cod{1213 Deadlock found} que llegaron hasta la petición. Después hubo \DesRfaa{} respuestas \cod{500}: el Gateway reintentó \DesReint{} escrituras que antes habrían sido errores y todas se resolvieron en el reintento. Los errores de la fase «antes» son pocos (entre el 0,05 y el 0,08~\%), por debajo del 1~\% de RNF06, y por eso un criterio de aceptación basado solo en el porcentaje de errores los habría dado por buenos; aparecen al validar las respuestas y al contar el registro.
+
+\textbf{Lo que no muestra.} Los p95 de la fase «después» son mayores (\cod{G02}: \AntGacPjf{} a \DesGacPjf{}~ms; \cod{M01}: \AntMabPjf{} a \DesMabPjf{}; \cod{E01}: \AntEabPjf{} a \DesEabPjf{}), pero eso no es un costo del arreglo: esa misma versión midió en la campaña de las 15 pruebas \BaseGacPjf{}, \BaseMabPjf{} y \BaseEabPjf{}~ms en esas tres pruebas. El p95 de una misma versión cambia entre corridas mucho más que entre «antes» y «después», porque cada fase se mide sobre una base de datos más grande y en un momento distinto del equipo.
+
+\textbf{Qué se puede afirmar.} Con una corrida por versión solo se puede sostener la diferencia grande: \textbf{de \AntRfaa{} errores \cod{500} a \DesRfaa{}} con el mismo código salvo el almacén de caché con reintento. No se puede afirmar nada sobre el efecto del arreglo en la latencia: es indistinguible de la variación entre corridas.
+
+\begin{nota}[Validez del experimento]
+Las dos mediciones se hicieron una tras otra (primero «antes» y luego «después») sobre una base de datos que crece con cada prueba; Mateo Falla ya observó ese efecto en su prueba de capacidad. Por eso la evidencia del arreglo son los \textbf{conteos de respuestas 500 y de \emph{deadlocks} del registro}, no las diferencias de p95, que pueden deberse al orden o al tamaño de los datos. Es una corrida por versión: sirve para ver un cambio grande, no uno pequeño.
+\end{nota}
+
+\section{Experimento: ¿qué pasa si se suben los límites?}\label{sec:limites}
+
+La sección~\ref{sec:estres} muestra que, con los límites normales, los usuarios de más esperan en la cola de Apache. La pregunta es si esos límites también fijan el ritmo máximo. Para comprobarlo se repitió \cod{E01} en el mismo Gateway, en la misma pila, poco antes de repetir la fase «después» de la sección~\ref{sec:antesdespues} (que le sirve de base con los límites normales), pero con \cod{ServerLimit} y \cod{MaxRequestWorkers} en 300 y MySQL con \cod{max\_connections=600}. Es un \textbf{experimento}: no cambia nada en el repositorio ni en los manifiestos de Kubernetes.
+
+\IfFileExists{generado/rend-limites.tex}{\input{generado/rend-limites}}{\sinDatos{Falta \cod{generado/rend-limites.tex}.}}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{generado/lim-e01-normal.csv}{%
+\begin{tikzpicture}
+\begin{axis}[width=0.94\linewidth,height=5.0cm,xmin=0,ymin=0,grid=major,grid style={lineagris!60},xlabel={segundos desde el inicio},ylabel={peticiones/s},
+  legend style={at={(0.02,0.98)},anchor=north west,font=\scriptsize\sffamily,draw=lineagris},tick label style={font=\footnotesize\sffamily},label style={font=\footnotesize\sffamily}]
+\addplot[azulnota,line width=1pt] table[col sep=comma,x=t,y=rps]{generado/lim-e01-normal.csv};
+\addlegendentry{límites normales (150 / 151)}
+\addplot[ambar,line width=1pt] table[col sep=comma,x=t,y=rps]{generado/lim-e01-subido.csv};
+\addlegendentry{límites subidos (300 / 600)}
+\end{axis}
+\end{tikzpicture}}{\sinDatos{Falta \cod{generado/lim-e01-normal.csv}.}}
+\caption{E01 con los límites normales y con los límites subidos: peticiones por segundo (media móvil de 10~s).}\label{fig:limites}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Lo que cambió:} la espera. La petición más lenta pasó de \LimMaxSegNormal{} a \LimMaxSegSubido{}~s y el p99 de \LimPjjNormal{} a \LimPjjSubido{}~s: ya nadie espera minutos en la cola de Apache. Se completaron \LimMasPet{}~\% más peticiones (\LimPetNormal{} frente a \LimPetSubido{}) y no hubo errores de conexión (\cod{1040 Too many connections}) con MySQL en 600.
+  \item \textbf{Lo que no cambió:} el ritmo sostenido. Con 300 usuarios fue de \LimSostNormal{} pet./s con los límites normales y de \LimSostSubido{} con los subidos. Hubo una ráfaga de unos \LimRafagaSeg{}~s con casi el doble de ritmo (hasta \LimMaxRpsSubido{} pet./s, figura~\ref{fig:limites}) que no se sostuvo.
+  \item \textbf{Lo que costó:} la latencia de cada petición. Con todos los usuarios atendidos a la vez, la mediana pasó de \LimMedNormal{} a \LimMedSubido{}~ms y el p95 de \LimPjfNormal{} a \LimPjfSubido{}~ms. Con los límites normales, una parte de los usuarios espera mucho y los demás reciben respuestas rápidas; con los subidos, todos esperan algo. RNF06 pide menos de 2~s a 50 usuarios, no a 300, así que no se incumple, pero el p95 de 300 usuarios supera esos 2~s.
+\end{itemize}
+
+\paragraph{Conclusión del experimento.} Los topes de Apache y MySQL explican \emph{quién espera} pero no \emph{cuánto rinde} el sistema: duplicarlos no duplica el ritmo, y ningún contenedor se satura (Gateway 138 a 174~\% de CPU, MySQL del Gateway 35 a 53~\% en el E01 con los límites normales y con los subidos). La hipótesis de que los topes fijaban el techo queda \textbf{descartada}. Lo que sigue sin identificar es qué recurso compartido limita el ritmo en torno a 95 peticiones por segundo. Una sola corrida no lo resuelve; los siguientes pasos serían medir esperas de bloqueo en la base del Gateway, perfilar una petición completa por el Gateway y repetir \cod{E01} con el límite de peticiones desactivado. El hallazgo del \emph{deadlock} (sección~\ref{sec:antesdespues}) apunta a la misma tabla de caché de MySQL como zona de contención, pero eso es una pista y no una prueba.
+
+
+\section{Las pruebas de Mateo Falla y de Luis Saraza}\label{sec:mateo}
+
+Las pruebas de los otros dos integrantes se corrieron en sus equipos y están descritas en sus informes de la Entrega~4; se resumen aquí \emph{sin mezclar sus cifras con las de Brayan}, porque cada equipo, cada conjunto de datos y cada duración son distintos (tabla~\ref{tab:equipos}).
+
+\begin{table}[H]
+\centering
+\caption{Entorno y alcance de cada conjunto de pruebas.}\label{tab:equipos}
+\small
+\begin{tabular}{@{}p{3.0cm}p{4.5cm}p{4.3cm}p{4.0cm}@{}}
+\toprule
+ & \textbf{Brayan Collazos} & \textbf{Mateo Falla} & \textbf{Luis Saraza} \\
+\midrule
+Componentes & Gateway e inventario & Reportes, catálogo y proveedores & Compras y notificaciones \\
+Equipo & MacBook Apple M5 Pro, 24~GB (Docker: 15 CPU, 7,7~GiB) & AMD Ryzen 9 270 (16 hilos), 14~GB, Linux & Intel Core Ultra 5 225H (14 hilos), 15~GB, Linux \\
+Duración & Completa (5, 10 y 60~min) & Completa (2~h 10~min en total) & Reducida (25 a 100~s por prueba) \\
+Peticiones & \TotalPeticiones{} & 444\,783 & 20\,795 \\
+Errores & \TotalErrores{} & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\fuente{informes de rendimiento de Mateo Falla Muñoz y Luis Alejandro Saraza Marín (Entrega 4, 12/12/2026) y campaña propia.}
+\end{table}
+
+\subsection{Mateo Falla: reportes, catálogo y proveedores}
+
+\fuente{\emph{Pruebas de rendimiento: resultados finales y optimización}, Mateo Falla Muñoz, 12/12/2026.}
+
+Sus quince pruebas (\cod{R01}--\cod{R05} de \cod{ms-reportes}, \cod{K01}--\cod{K04} de \cod{ms-catalogo}, \cod{P01}--\cod{P03} de \cod{ms-proveedores} y la mezcla \cod{M01}, \cod{E01}, \cod{S01}) se corrieron con su duración completa. Las ocho consultas obligatorias cumplen RNF06 con un p95 de 28 a 50~ms y 0~\% de errores. Su prueba de estrés no se quebró con 300 usuarios, pero la meseta aparece en \textbf{172 usuarios y unas 97 peticiones por segundo}; su prueba de capacidad (120 usuarios, 60 minutos) completó 280\,092 peticiones sin errores, con un p95 que sube de 65 a 153~ms porque los datos crecen (su corrida dejó unos 167\,000 movimientos), y solo en las operaciones que leen movimientos.
+
+\begin{table}[H]
+\centering
+\caption{Resultados de las 15 pruebas de Mateo Falla (corrida final del 12/12/2026). Tiempos en ms.}\label{tab:rend-mateo}
+\scriptsize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{3.4cm}p{2.4cm}rrrrrrl@{}}
+\toprule
+\textbf{Prueba} & \textbf{Tipología} & \textbf{Pet.} & \textbf{Err.} & \textbf{Med.} & \textbf{p95} & \textbf{p99} & \textbf{Pet./s} & \textbf{Resultado} \\
+\midrule
+R01 ExistenciasYValorizacion & carga, consulta & 9\,652 & 0 & 21 & 28 & 34 & 32,3 & CUMPLE \\
+R02 RotacionEIndicadores & carga, consulta & 9\,562 & 0 & 34 & 46 & 54 & 31,9 & CUMPLE \\
+R03 KardexFiltrado & carga, consulta & 9\,597 & 0 & 26 & 39 & 47 & 32,1 & CUMPLE \\
+R04 DescargasCsvYPdf & carga, exportación & 3\,311 & 0 & 33 & 210 & 400 & 18,5 & dentro \\
+R05 ImportacionStockInicial & carga, importación & 1\,082 & 0 & 99 & 140 & 180 & 6,0 & dentro \\
+K01 ListadoYProducto & carga, consulta & 9\,642 & 0 & 26 & 40 & 46 & 32,2 & CUMPLE \\
+K02 BusquedaYCategorias & carga, consulta & 9\,684 & 0 & 27 & 42 & 47 & 32,4 & CUMPLE \\
+K03 FiltroPorProveedor & carga, consulta & 9\,578 & 0 & 36 & 50 & 61 & 32,0 & CUMPLE \\
+P01 ListadoProveedores & carga, consulta & 9\,557 & 0 & 27 & 42 & 49 & 31,9 & CUMPLE \\
+P02 ProveedorConSusProductos & carga, consulta & 9\,582 & 0 & 26 & 39 & 45 & 32,0 & CUMPLE \\
+M01 CargaMixta & carga, mezcla & 19\,253 & 0 & 29 & 78 & 110 & 32,1 & dentro \\
+E01 EstresMixto & estrés, mezcla & 26\,191 & 0 & 20 & 48 & 76\,000 & 85,4 & dentro \\
+S01 CapacidadMixta & capacidad, mezcla & 280\,092 & 0 & 24 & 98 & 170 & 77,8 & dentro \\
+P03 AltaYAsociacion & carga, escritura & 37\,020 & 0 & 21 & 26 & 31 & 123,7 & dentro \\
+K04 LoteInterno & carga, lote interno & 980 & 0 & 290 & 360 & 380 & 5,5 & dentro \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Su optimización de ms-reportes.} La primera corrida mostró que los reportes no escalaban con el tamaño del catálogo: para armar cada uno, \cod{ms-reportes} pedía a \cod{ms-catalogo} la lista completa de productos, página por página y una tras otra. Con unos 15\,000 productos son 150 páginas por reporte; con 50 usuarios, la suma superaba los 3~s, se abría el cortacircuitos (RNF18) y los reportes respondían 503. Mateo hizo dos cambios: pedir las páginas \emph{en paralelo}, de 8 en 8, y \emph{reutilizar la lista de productos durante 30~s} (con una sola descarga a la vez; el stock siempre es del momento y la importación no usa la copia). Midió \cod{R01}, \cod{R02} y \cod{R03} antes y después, sobre el mismo catálogo y cambiando solo la imagen de \cod{ms-reportes}:
+
+\begin{table}[H]
+\centering
+\caption{Optimización de ms-reportes (Mateo Falla): 50 usuarios, 5 minutos, por el Gateway, catálogo de unos 15\,000 productos.}\label{tab:opt-mateo}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{R01}} & \multicolumn{2}{c}{\textbf{R02}} & \multicolumn{2}{c}{\textbf{R03}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Métrica} & Antes & Después & Antes & Después & Antes & Después \\
+\midrule
+Peticiones & 5\,193 & 9\,522 & 5\,740 & 7\,721 & 5\,231 & 9\,656 \\
+Errores (\%) & 99,27 & 0,00 & 65,91 & 0,00 & 99,73 & 0,00 \\
+p95 (ms) & 3\,000 & 32 & 3\,000 & 890 & 3\,000 & 28 \\
+p99 (ms) & 6\,100 & 420 & 3\,200 & 1\,300 & 5\,700 & 100 \\
+Peticiones/s & 17,2 & 31,8 & 19,2 & 25,8 & 17,3 & 32,3 \\
+RNF06 & No cumple & Cumple & No cumple & Cumple & No cumple & Cumple \\
+\bottomrule
+\end{tabular}
+\fuente{\cod{performance-tests/mateo-falla/COMPARACION.md}. El p95 de «antes» (3\,000~ms) es el corte del Gateway; la mediana era baja porque la mayoría de las respuestas eran 503 instantáneos del cortacircuitos abierto.}
+\end{table}
+
+La conclusión de Mateo es que el cuello de botella no era \cod{ms-catalogo} sino que \cod{ms-reportes} repitiera todo el trabajo de traer el catálogo en cada reporte; el costo del cambio es que nombres y precios pueden tener hasta 30~s de antigüedad en los reportes. Es un ejemplo del tipo de hallazgo que solo aparece midiendo: un problema real que las pruebas unitarias no veían.
+
+\subsection{Luis Saraza: compras y notificaciones}
+
+\fuente{\emph{Pruebas de rendimiento: resultados finales}, Luis Alejandro Saraza Marín, 12/12/2026.}
+
+Sus quince pruebas (\cod{C01}--\cod{C07} de \cod{ms-compras}, \cod{N01}--\cod{N05} de \cod{ms-notificaciones} y la mezcla \cod{M01}, \cod{E01}, \cod{S01}) completaron 20\,795 peticiones con 0 errores. Las siete consultas obligatorias cumplen RNF06 con un p95 de 64 a 110~ms. La prueba de estrés llegó a 198 usuarios sin quebrarse, con la meseta en \textbf{168 usuarios y unas 94 peticiones por segundo}; la de capacidad (117 usuarios) mantuvo el p95 estable (60 a 58~ms). Su \cod{C07} (30 usuarios recibiendo mercancía sobre la misma orden) es la más lenta (p95 de 430~ms) y es lo esperado: el candado por orden los pone en fila y nunca se recibió más de lo pedido. El Gateway fue el contenedor más cargado (mediana de 202~\% de CPU, picos de 294~\%); \cod{ms-compras} y \cod{ms-notificaciones} no pasaron del 55~\%.
+
+\begin{table}[H]
+\centering
+\caption{Resultados de las 15 pruebas de Luis Saraza (corrida final del 12/12/2026). Tiempos en ms.}\label{tab:rend-luis}
+\scriptsize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{3.6cm}p{2.4cm}rrrrrrl@{}}
+\toprule
+\textbf{Prueba} & \textbf{Tipología} & \textbf{Pet.} & \textbf{Err.} & \textbf{Med.} & \textbf{p95} & \textbf{p99} & \textbf{Pet./s} & \textbf{Resultado} \\
+\midrule
+C01 ListadoOrdenes & carga, consulta & 644 & 0 & 46 & 78 & 680 & 26,8 & CUMPLE \\
+C02 FiltrosOrdenes & carga, consulta & 573 & 0 & 45 & 110 & 170 & 23,9 & CUMPLE \\
+C03 DetalleYRecepciones & carga, consulta & 588 & 0 & 45 & 79 & 150 & 24,5 & CUMPLE \\
+C04 ListadoDevoluciones & carga, consulta & 586 & 0 & 43 & 110 & 190 & 24,4 & CUMPLE \\
+N01 ListadoNotificaciones & carga, consulta & 638 & 0 & 44 & 69 & 89 & 26,6 & CUMPLE \\
+N02 FiltrosNotificaciones & carga, consulta & 741 & 0 & 43 & 67 & 100 & 30,9 & CUMPLE \\
+N03 PreferenciasYConfiguracion & carga, consulta & 649 & 0 & 42 & 64 & 96 & 27,1 & CUMPLE \\
+M01 CargaMixta & carga, mezcla & 1\,020 & 0 & 43 & 75 & 180 & 26,0 & dentro \\
+E01 EstresMixto & estrés, mezcla & 6\,169 & 0 & 44 & 61 & 74 & 58,5 & dentro \\
+S01 CapacidadMixta & capacidad, mezcla & 6\,627 & 0 & 44 & 61 & 79 & 66,6 & dentro \\
+C05 CrearOrdenes & carga, escritura & 485 & 0 & 47 & 77 & 100 & 25,5 & dentro \\
+C06 CicloCompleto & carga, integración & 703 & 0 & 51 & 120 & 140 & 37,0 & dentro \\
+C07 RecepcionesConcurrentes & carga, contención & 324 & 0 & 200 & 430 & 570 & 17,1 & dentro \\
+N04 AvisosInternos & carga, escritura & 487 & 0 & 8 & 23 & 52 & 25,6 & dentro \\
+N05 AvisosDuplicados & carga, contención & 561 & 0 & 7 & 60 & 110 & 29,5 & dentro \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{porrevisar}[Alcance de estas pruebas]
+Las pruebas de Luis duraron entre 25 y 100~s cada una (RNF06 pide 5 minutos para las consultas), así que sus cifras de p95 se apoyan en menos de 750 peticiones por prueba. El informe lo declara y sus resultados son indicativos más que definitivos; una repetición con la duración completa de la guía las dejaría comparables con las de los demás integrantes.
+\end{porrevisar}
+
+\subsection{Lo que coincide entre los tres}
+
+\begin{itemize}
+  \item \textbf{Las consultas cumplen RNF06 por un margen enorme} en los tres conjuntos: p95 de 5 a 110~ms frente al límite de 2\,000~ms, con 0~\% de errores en lo obligatorio.
+  \item \textbf{La meseta de rendimiento es la misma en tres equipos distintos}: unos 94 a 97 peticiones por segundo desde unos 168 a 172 usuarios. Que los tres equipos, con procesadores y sistemas operativos diferentes, topen en el mismo lugar respalda que el techo es del software compartido (el Gateway y su configuración) y no de la máquina ni de un microservicio. Qué parte exacta lo causa no se identificó: subir los topes de Apache y MySQL no lo mueve (sección~\ref{sec:limites}).
+  \item \textbf{El Gateway es el componente más cargado} en las tres campañas y, con sus quince pruebas, el que más peticiones atiende por usuario.
+  \item \textbf{Las pruebas largas miden los datos, no solo el sistema}: el p95 de la capacidad varía con el volumen de movimientos que dejan las propias pruebas.
+\end{itemize}
+
+\section{Conclusiones del capítulo}
+
+\begin{enumerate}
+  \item Los tres componentes de cada integrante cumplen RNF06 con amplio margen, con 0 errores en las consultas obligatorias.
+  \item El sistema completo soporta unas 94 a 97 peticiones por segundo (unos 170 usuarios simultáneos) antes de que las peticiones esperen turno, sin producir errores. El techo está en el Gateway y no en los microservicios; su causa exacta sigue sin identificar.
+  \item Las pruebas de rendimiento encontraron dos problemas reales que las pruebas unitarias no veían: el catálogo grande en \cod{ms-reportes} (Mateo) y el \emph{deadlock} del contador del Gateway (Brayan), y en ambos casos se corrigieron y se comprobó la corrección con una medición controlada.
+  \item Una prueba sin errores no basta: la meseta de rendimiento no aparece en el p95 ni en los errores, solo en la forma de la curva de peticiones por segundo. Por eso \cod{resumen.py} la detecta explícitamente.
+\end{enumerate}
+
+\section{Reproducibilidad}
+
+Todo está en el repositorio, en \cod{performance-tests/brayan-collazos/}: \cod{escenarios.py} define las 15 pruebas, \cod{ejecutar.py} las corre, \cod{resumen.py} escribe \cod{RESULTADOS.md} (tabla, quiebre, meseta, tendencia y recursos), \cod{recursos.sh} registra CPU y memoria y \cod{comparacion.py} repite la comparación antes y después y el experimento de límites. Los CSV, historiales e informes HTML de cada prueba quedan en \cod{results/}, que no se versiona.
+
+\begin{consola}
+# 1. pila nueva con los límites del Gateway subidos
+GATEWAY_RATE_LIMIT_PER_MINUTE=100000 GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE=1000 \
+  ./smoke-tests/ejecutar.sh --conservar --sin-limites
+# 2. las 15 pruebas (dentro de la red de la pila, con la imagen oficial de Locust)
+docker run --rm --network gi-prueba_default -v "$PWD/performance-tests/brayan-collazos:/mnt/locust" \
+  -w /mnt/locust -e PERF_MODO=directo locustio/locust:2.31.8 python ejecutar.py
+# 3. comparación antes/después (cambiando la imagen del Gateway entre fases)
+python comparacion.py antes ; python comparacion.py despues ; python comparacion.py informe
+\end{consola}

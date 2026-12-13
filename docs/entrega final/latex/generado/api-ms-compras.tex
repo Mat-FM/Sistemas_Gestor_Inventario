@@ -1,0 +1,26 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-compras (Express) (Tabla 10 de la Entrega 2).}\label{tab:api-ms-compras}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra} & ADM, OPE & Listar órdenes de compra & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra/\allowbreak{}\{id\}} & ADM, OPE & Consultar una orden con sus líneas y recepciones & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra} & ADM & Crear una orden de compra (RF06) & 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra/\allowbreak{}\{id\}} & ADM & Editar una orden (solo en estado CREADA) & 404, 409, 422\\
+PATCH & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra/\allowbreak{}\{id\}/\allowbreak{}estado} & ADM & Enviar o anular una orden & 404, 409, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra/\allowbreak{}\{id\}/\allowbreak{}recepciones} & ADM, OPE & Recibir mercancía total o parcial (RF06) & 400, 403, 404, 409, 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}ordenes-compra/\allowbreak{}\{id\}/\allowbreak{}recepciones} & ADM, OPE & Listar las recepciones de una orden & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}devoluciones-proveedor} & ADM, OPE & Devolver mercancía a un proveedor (RF13) & 400, 403, 404, 409, 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}devoluciones-proveedor} & ADM, OPE & Listar devoluciones a proveedor & —\\
+\end{longtable}

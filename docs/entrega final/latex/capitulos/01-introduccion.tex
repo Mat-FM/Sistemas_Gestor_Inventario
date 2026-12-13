@@ -1,0 +1,51 @@
+\chapter{Introducción}\label{cap:introduccion}
+
+Distribuidora El Montañero S.A.S. es una empresa de Manizales con dos bodegas que llevaba su inventario en hojas de cálculo. La primera entrega del proyecto justificó por qué un sistema de gestión de inventarios construido con microservicios resuelve ese problema \cite{e1}; la segunda lo convirtió en un diseño con arquitectura, modelo de datos y contratos de API \cite{e2}; la tercera lo implementó y lo desplegó. Esta cuarta entrega cierra el proyecto con tres productos:
+
+\begin{enumerate}
+  \item \textbf{Documentación técnica completa} (capítulos~\ref{cap:arquitectura} a~\ref{cap:api}): la arquitectura tal como quedó construida, el manual de instalación y la documentación de la API. Esta misma documentación está resumida en el \texttt{README.md} de la raíz del repositorio.
+  \item \textbf{Pruebas de rendimiento} (capítulos~\ref{cap:calidad} y~\ref{cap:rendimiento}): las quince pruebas de cada integrante con carga normal, estrés y capacidad, y la comparación de una medición antes y después de una optimización.
+  \item \textbf{Bitácoras de uso de IA y reflexión final} (capítulos~\ref{cap:bitacoras} y~\ref{cap:reflexion}): el registro de las interacciones con herramientas de inteligencia artificial de las cuatro fases del proyecto (RNF16) y una reflexión sobre lo que esa herramienta aportó y lo que no.
+\end{enumerate}
+
+\section{Qué es el sistema}
+
+El sistema permite al personal de la distribuidora controlar existencias en dos bodegas: registrar entradas, salidas, ajustes y devoluciones con trazabilidad completa (kardex), llevar lotes con fecha de vencimiento y salida por el que vence primero (FEFO), trasladar mercancía entre bodegas, hacer conteos físicos, comprar a proveedores con recepción total o parcial, recibir alertas de stock bajo y de vencimientos, y obtener reportes (existencias, valorización, rotación, kardex) en pantalla, CSV y PDF. Cuatro roles usan el sistema: administrador, operador de bodega, vendedor y contador, cada uno con su propia pantalla de inicio y sus permisos.
+
+Lo componen un API Gateway propio (Laravel) que es la única entrada, seis microservicios independientes (Laravel, Express y Flask, con MySQL y PostgreSQL, cada uno con su propia base de datos) y un cliente web (Laravel con plantillas Blade y Bootstrap) que funciona desde un celular de 360~px hasta un computador. Todo se ejecuta en contenedores, con Docker Compose para desarrollo y pruebas y con manifiestos de Kubernetes para el despliegue orquestado.
+
+\section{Quién hizo qué}
+
+Cada integrante responde por los componentes de la tabla~\ref{tab:responsables}. El código de los demás integrantes se revisó y se integró entre todos, y cuando una corrección tocó código ajeno se explicó en el \emph{pull request} correspondiente (RNF12).
+
+\begin{table}[H]
+\centering
+\caption{Responsables de cada componente y de cada parte de este documento.}\label{tab:responsables}
+\small
+\begin{tabular}{@{}p{3.1cm}p{6.6cm}p{6.2cm}@{}}
+\toprule
+\textbf{Integrante} & \textbf{Componentes} & \textbf{Pruebas de rendimiento} \\
+\midrule
+Brayan David Collazos Escobedo & API Gateway, \cod{ms-inventario}, cliente web, \cod{docker-compose.yml}, manifiestos de Kubernetes, pruebas de funcionamiento (\cod{smoke-tests/}) & Gateway e inventario: 15 pruebas (carpeta \cod{brayan-collazos}) \\
+Mateo Falla Muñoz & \cod{ms-catalogo}, \cod{ms-proveedores}, \cod{ms-reportes}, correcciones de Kubernetes y manual de instalación & Catálogo, proveedores y reportes: 15 pruebas (carpeta \cod{mateo-falla}) \\
+Luis Alejandro Saraza Marín & \cod{ms-compras}, \cod{ms-notificaciones} & Compras y notificaciones: 15 pruebas (carpeta \cod{luis-saraza}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Cómo está organizado este documento}
+
+\begin{description}[style=nextline,leftmargin=1.4em]
+  \item[Capítulo~\ref{cap:arquitectura}] La arquitectura final: componentes, flujo de una petición, comunicación entre servicios, datos, seguridad, resiliencia, despliegue y lo que cambió respecto al diseño de la Entrega~2.
+  \item[Capítulo~\ref{cap:instalacion}] El manual de instalación con Docker Compose y con Kubernetes.
+  \item[Capítulo~\ref{cap:api}] La documentación de la API: convenciones, permisos por rol, las 78 operaciones públicas, las rutas internas y ejemplos.
+  \item[Capítulo~\ref{cap:calidad}] La calidad del código y las pruebas de funcionamiento del sistema completo.
+  \item[Capítulo~\ref{cap:rendimiento}] Las pruebas de rendimiento de los tres integrantes y la comparación antes y después.
+  \item[Capítulo~\ref{cap:bitacoras}] Las bitácoras de uso de IA, ordenadas por fase y por integrante.
+  \item[Capítulo~\ref{cap:reflexion}] La reflexión final sobre el uso de la IA en el proyecto.
+  \item[Capítulo~\ref{cap:conclusiones}] Conclusiones y trabajo pendiente.
+\end{description}
+
+\begin{nota}[Convención de los requerimientos]
+RF01 a RF18 son los requerimientos funcionales y RNF01 a RNF21 los no funcionales definidos en la Entrega~1. Las referencias del tipo (RNF06) indican qué requerimiento atiende o verifica lo que se describe.
+\end{nota}

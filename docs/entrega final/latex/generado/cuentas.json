@@ -1,0 +1,20 @@
+{
+ "reglas": 66,
+ "gateway_propias": 12,
+ "ms-catalogo": 11,
+ "ms-proveedores": 9,
+ "ms-inventario": 23,
+ "ms-compras": 9,
+ "ms-notificaciones": 6,
+ "ms-reportes": 8,
+ "internas": 4,
+ "operaciones_openapi": {
+  "ms-catalogo": 13,
+  "ms-proveedores": 11,
+  "ms-inventario": 25,
+  "ms-compras": 10,
+  "ms-notificaciones": 8,
+  "ms-reportes": 9,
+  "api-gateway": 12
+ }
+}

@@ -1,0 +1,20 @@
+{\small\begin{longtable}{@{}lp{9.0cm}rrr@{}}
+\caption{Parámetros de cada prueba (carga, estrés y capacidad según la guía del taller).}\label{tab:rend-parametros}\\
+\toprule \textbf{ID} & \textbf{Qué ejercita} & \textbf{Usuarios} & \textbf{Ingreso/s} & \textbf{Duración}\\\midrule\endfirsthead
+\toprule \textbf{ID} & \textbf{Qué ejercita} & \textbf{Usuarios} & \textbf{Ingreso/s} & \textbf{Duración}\\\midrule\endhead\bottomrule\endlastfoot
+\texttt{G01} & GET /health: lo mínimo que cuesta una petición al Gateway (sin sesión ni base de datos) & 50 & 5 & 5 min\\
+\texttt{G02} & Usuarios y roles, que resuelve el propio Gateway con su base MySQL (JWT, usuario releído en cada petición) & 50 & 5 & 5 min\\
+\texttt{G03} & Consultas de productos y categorías reenviadas a ms-catalogo & 50 & 5 & 5 min\\
+\texttt{G04} & Saldos, kardex y bodegas reenviados a ms-inventario & 50 & 5 & 5 min\\
+\texttt{I01} & Listado paginado de saldos por producto y bodega (GET /saldos) & 50 & 5 & 5 min\\
+\texttt{I02} & Kardex paginado y filtrado por tipo, bodega, producto y fechas (GET /movimientos) & 50 & 5 & 5 min\\
+\texttt{I03} & Lotes con existencia en orden FEFO, por vencer y por producto (GET /lotes) & 50 & 5 & 5 min\\
+\texttt{M01} & Carga: ~85 \% GET y ~15 \% POST por el Gateway hacia ms-inventario y ms-catalogo, 50 usuarios en meseta & 50 & 5 & 10 min\\
+\texttt{E01} & Estrés: la misma mezcla con una rampa hasta 300 usuarios (2 por segundo), para hallar el punto de quiebre & 300 & 2 & 5 min\\
+\texttt{S01} & Capacidad (soak): la misma mezcla con 120 usuarios durante 60 min, para ver la tendencia en el tiempo & 120 & 5 & 60 min\\
+\texttt{G05} & POST /movimientos por el Gateway, con su Idempotency-Key, hacia ms-inventario (que valida con ms-catalogo) & 50 & 5 & 5 min\\
+\texttt{G06} & POST /auth/login: lo que cuesta emitir un token (contraseña con bcrypt y firma del JWT) & 10 & 2 & 3 min\\
+\texttt{I04} & Entradas de mercancía a la vez (POST /movimientos): una transacción por movimiento, con clave de idempotencia & 50 & 5 & 5 min\\
+\texttt{I05} & El mismo movimiento reintentado con la misma clave devuelve el original sin duplicarse (RNF17) & 50 & 10 & 3 min\\
+\texttt{I06} & Salidas simultáneas sobre la MISMA fila de saldo (SELECT … FOR UPDATE): deben serializarse sin errores & 30 & 10 & 3 min\\
+\end{longtable}}

@@ -1,0 +1,97 @@
+\chapter{Calidad y pruebas de funcionamiento}\label{cap:calidad}
+
+Antes de medir el rendimiento hay que saber que el sistema es correcto. El proyecto combina tres niveles de pruebas: las automáticas de cada componente, las de funcionamiento del sistema completo en contenedores y las de rendimiento (capítulo~\ref{cap:rendimiento}). Este capítulo describe los dos primeros.
+
+\section{Pruebas automáticas de cada componente}
+
+Cada componente tiene su propia suite y su flujo de integración continua, que corre en cada \emph{pull request} que toque su carpeta con un umbral mínimo de cobertura del 60~\% (RNF20). Las suites de los servicios simulan a los demás servicios; por eso, además, existen las pruebas de funcionamiento de la sección siguiente.
+
+\begin{table}[H]
+\centering
+\caption{Pruebas automáticas y cobertura de cada componente (última ejecución de la CI).}\label{tab:pruebas-unitarias}
+\small
+\begin{tabular}{@{}p{3.2cm}p{4.6cm}rrp{3.6cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Herramienta} & \textbf{Pruebas} & \textbf{Cobertura} & \textbf{Análisis de código} \\
+\midrule
+API Gateway & PHPUnit & 976 & 98,2~\% & Pint \\
+ms-catalogo & PHPUnit & 93 & 99,2~\% & Pint \\
+ms-proveedores & PHPUnit & 67 & 96,5~\% & Pint \\
+ms-inventario & Jest y Supertest & 3\,220 & 99,0~\% & ESLint \\
+ms-compras & Jest y Supertest & 87 & 95,3~\% & ESLint \\
+ms-notificaciones & pytest & 96 & 96,4~\% & ruff \\
+ms-reportes & pytest & 137 & 98,1~\% & ruff \\
+Cliente web & PHPUnit (\cod{Http::fake()}) & 207 & 90,4~\% & Pint \\
+\midrule
+\textbf{Total} & & \textbf{4\,883} & & \\
+\bottomrule
+\end{tabular}
+\fuente{registros de las últimas ejecuciones de GitHub Actions de cada componente (23/11 a 12/12/2026). La cobertura de \cod{ms-inventario} y de \cod{ms-compras} es la de sentencias; las demás, la total que reporta la herramienta.}
+\end{table}
+
+Dos particularidades de \cod{ms-inventario}: sus 3\,220 pruebas incluyen las que comparan el OpenAPI publicado con las respuestas reales del servicio y las que verifican que su tabla de roles coincide con la del Gateway; y la suite se ejecuta contra una base PostgreSQL propia de pruebas (\cod{inventario\_test}), con una guarda que impide correrla contra la base de desarrollo.
+
+\section{Pruebas de funcionamiento del sistema completo}
+
+La carpeta \cod{smoke-tests/} levanta todo el sistema con Docker Compose en un proyecto aparte (puertos desde 18100, solo en \cod{127.0.0.1}, secretos al azar en una carpeta temporal y bases nuevas, de modo que no usa el \cod{.env} ni toca otros contenedores), recorre los flujos reales de la distribuidora con \cod{verificar\_sistema.py} y lo borra al terminar. Son \textbf{67 pruebas en 15 grupos} (65 con \cod{--sin-limites}, que omite el último grupo). La tabla~\ref{tab:smoke} lista los grupos.
+
+\begin{table}[H]
+\centering
+\caption{Grupos de las pruebas de funcionamiento.}\label{tab:smoke}
+\small
+\begin{tabular}{@{}rp{9.6cm}p{3.6cm}@{}}
+\toprule
+\textbf{N.°} & \textbf{Grupo} & \textbf{Requerimientos} \\
+\midrule
+1 & Salud y documentación & RNF08, RNF10 \\
+2 & Un solo punto de entrada & RNF09 \\
+3 & Autenticación y seguridad & RF08, RNF07 \\
+4 & Usuarios y permisos por rol & RF07 \\
+5 & Catálogo y proveedores & RF01, RF02, RF03, RF12 \\
+6 & Inventario: movimientos, lotes, traslados y trazabilidad & RF04, RF05, RF10, RF17, RNF17 \\
+7 & Compras: órdenes, recepciones y devoluciones a proveedor & RF06, RF13 \\
+8 & Alertas y notificaciones & RF09, RF17 \\
+9 & Reportes, panel e indicadores & RF11, RF14, RF15 \\
+10 & Importación masiva & RF16 \\
+11 & Conteo físico & RF18 \\
+12 & Cliente web & RNF21 \\
+13 & Trazabilidad y resiliencia & RNF10, RNF18 \\
+14 & Si se cae un microservicio (o su base de datos), el resto sigue funcionando & RNF18 \\
+15 & Límite de peticiones & RNF19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{nota}[Resultado]
+La suite pasó \textbf{67 de 67} desde cero sobre la versión integrada (\cod{main}) el 23 de noviembre y de nuevo el 12 de diciembre de 2026, tanto sobre una copia limpia como sobre la pila completa levantada con \cod{--conservar}. Cada corrida tarda unos 6 minutos y construye las imágenes de una en una, porque en paralelo cuelga Docker Desktop.
+\end{nota}
+
+\subsection{Lo que encontraron las pruebas}
+
+Las pruebas de funcionamiento no sirven solo para confirmar: encontraron defectos que ninguna prueba unitaria veía, porque solo aparecen al juntar los componentes o al fallar una dependencia.
+
+\begin{table}[H]
+\centering
+\caption{Defectos reales hallados por las pruebas de funcionamiento y de caída de servicios.}\label{tab:hallazgos}
+\small
+\begin{tabular}{@{}p{5.2cm}p{10.7cm}@{}}
+\toprule
+\textbf{Hallazgo} & \textbf{Causa y corrección} \\
+\midrule
+El \cod{docker-compose} completo no arrancaba & La base de \cod{ms-reportes} no tenía \emph{healthcheck} y su contenedor de migraciones depende de que esté sana. Se agregó. \\
+Toda importación de stock inicial quedaba \cod{FALLIDA} & \cod{ms-reportes} llamaba a \cod{ms-inventario} sin las cabeceras de identidad y recibía 401. Se reenviaron \cod{X-User-Id} y \cod{X-User-Rol}. \\
+Manifiestos de Kubernetes rechazados & El contenedor que espera a la base corría como \emph{root} y \cod{runAsNonRoot} lo rechazaba; \cod{ms-compras} y \cod{ms-notificaciones} se reiniciaban al arrancar antes que su base. \\
+Con la base caída, cinco servicios daban 500 & Se distinguieron los fallos de conexión (503) de los errores de SQL (500). \\
+\cod{ms-compras} moría si su PostgreSQL se reiniciaba & El \emph{pool} no tenía manejador de errores: una excepción no controlada terminaba el proceso y Docker lo reiniciaba en bucle. \\
+\cod{GET /indicadores} fallaba entero si caía un servicio & Ahora devuelve \cod{null} en lo que no puede calcular y lista \cod{no\_disponibles}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Alcance y límites de las pruebas}
+
+La suite escribe datos de prueba (con un sufijo único por corrida) y no sirve sobre una pila ya usada, porque la contraseña inicial del administrador ya se cambió; para eso existe \cod{ejecutar.sh}. \textbf{No} prueban el envío real de correo (SMTP): la alerta se crea y el envío se verifica con un doble en las pruebas unitarias. La prueba en Kubernetes (\cod{--k8s}) corrió en kind el 19 de noviembre con 53 pruebas; las 67 actuales se verificaron sobre Docker Compose.
+
+\section{Revisión del código}
+
+Todo cambio entra por \emph{pull request}. Las suites y el análisis de código corren en la integración continua, y los cambios que tocaron código de otros integrantes (por ejemplo, la incorporación de ESLint y \cod{ruff}, o las correcciones de resiliencia) se explicaron en el propio \emph{pull request}. La reseña humana de otro integrante (RNF12) está pendiente en varios de los PR fusionados con la CI en verde: se registra como limitación en el capítulo~\ref{cap:conclusiones}.
