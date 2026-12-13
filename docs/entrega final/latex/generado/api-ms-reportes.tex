@@ -1,0 +1,25 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-reportes (Flask) (Tabla 12 de la Entrega 2).}\label{tab:api-ms-reportes}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}reportes/\allowbreak{}existencias} & ADM, CON & Existencias por producto y bodega & 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}reportes/\allowbreak{}valorizacion} & ADM, CON & Valorización del inventario & 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}reportes/\allowbreak{}rotacion} & ADM, CON & Productos con mayor y menor rotación & 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}reportes/\allowbreak{}kardex} & ADM, CON & Kardex filtrado & 422, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}indicadores} & ADM, CON & Panel de indicadores & 422, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}importaciones} & ADM & Importar un archivo & 400, 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}importaciones} & ADM & Listar importaciones & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}importaciones/\allowbreak{}\{id\}} & ADM & Consultar una importación & 404\\
+\end{longtable}

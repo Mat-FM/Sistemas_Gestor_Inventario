@@ -1,0 +1,105 @@
+\chapter{Reflexión final sobre el uso de la IA}\label{cap:reflexion}
+
+\begin{porrevisar}[Borrador para que lo revisen los tres integrantes]
+Esta reflexión se apoya en las bitácoras del capítulo~\ref{cap:bitacoras} y en episodios reales del repositorio, pero la redactó la herramienta de IA a pedido de Brayan Collazos. Debe leerse como un borrador: cada integrante debe corregirla con sus palabras y añadir lo que su experiencia dice distinto.
+\end{porrevisar}
+
+\section{Qué papel tuvo la IA en cada fase}
+
+La herramienta que más se usó fue la misma en las cuatro fases (Claude, casi siempre con Claude Code), pero su papel cambió a medida que el proyecto pasó de las ideas al código y del código a la evidencia.
+
+\begin{table}[H]
+\centering
+\caption{Papel de la IA en cada fase del proyecto.}\label{tab:papel-ia}
+\small
+\begin{tabular}{@{}p{2.3cm}p{4.2cm}p{9.4cm}@{}}
+\toprule
+\textbf{Fase} & \textbf{Papel} & \textbf{Qué se le delegó y qué se quedó en manos de las personas} \\
+\midrule
+Entrega 1 & Investigadora y redactora de borradores & Búsqueda de sistemas de referencia, borradores de la justificación y del caso de estudio. El equipo contrastó cada dato con la documentación oficial y definió el alcance y las tecnologías. \\
+Entrega 2 & Asistente de diseño & Diagramas, contratos de API y organización del documento. El equipo revisó cada diagrama y tabla frente a la primera entrega y pidió correcciones hasta que coincidieran. \\
+Entrega 3 & Implementadora y revisora & Los servicios a partir de los contratos, sus pruebas, la contenerización y la revisión de lo que hicieron los demás. Las personas decidieron las librerías, las reglas que el contrato no definía y lo que tocaba código ajeno. \\
+Entrega 4 & Instrumento para medir, diagnosticar y documentar & Preparar y vigilar corridas de horas, leer registros y CSV, separar fallos del equipo de defectos y generar la documentación desde las fuentes. Las personas decidieron qué medir y qué afirmar. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Qué aportó}
+
+\begin{itemize}
+  \item \textbf{Velocidad con respaldo.} En tres semanas se implementaron seis microservicios, un Gateway y un cliente web con \textbf{4\,883 pruebas automáticas}, 67 pruebas de funcionamiento y 45 de rendimiento. La IA escribió pruebas con la misma facilidad que código, lo que hizo asequible una cobertura del 90 al 99~\% que a mano habría competido con el resto del trabajo.
+  \item \textbf{Una primera versión sobre la cual discutir.} En las dos primeras fases, tener un borrador concreto en minutos permitió dedicar el tiempo del equipo a decidir y no a empezar de cero.
+  \item \textbf{Revisión de lo ajeno.} La IA verificó con los servicios reales lo que los otros integrantes entregaron (38 comprobaciones de extremo a extremo de compras y notificaciones, la integración de reportes con inventario), y encontró fallos que las pruebas de cada servicio no veían.
+  \item \textbf{Constancia en tareas largas y aburridas.} Recorrer 44 pantallas con cuatro roles, apagar uno por uno los servicios y sus bases, o vigilar una campaña de más de tres horas, son tareas donde la paciencia importa más que el ingenio.
+  \item \textbf{Explicar.} Varias bitácoras la llaman «maestra» o «guía»: ayudó a interpretar resultados y a entender por qué algo fallaba antes de corregirlo.
+\end{itemize}
+
+\section{Dónde se equivocó o necesitó control}
+
+Las bitácoras de las cuatro fases coinciden en que la IA \emph{parecía} acertar hasta que se ejecutaba contra algo real. La tabla~\ref{tab:episodios} reúne los episodios concretos del proyecto.
+
+\begin{table}[H]
+\centering
+\caption{Episodios en los que lo generado parecía correcto y no lo era.}\label{tab:episodios}
+\small
+\begin{tabular}{@{}p{2.1cm}p{5.2cm}p{8.6cm}@{}}
+\toprule
+\textbf{Fase} & \textbf{Qué parecía correcto} & \textbf{Qué se encontró al ejecutarlo o medirlo} \\
+\midrule
+1 & Los borradores de requerimientos y de estado del arte & Alcances excesivos, una referencia a facturación ajena al caso, versiones de software ya cambiadas y citas sin referencia completa. \\
+2 & Los contratos de API y los diagramas & La IA no limitó el alcance sin una base concreta y hubo que pedir los diagramas uno a uno y corregirlos varias veces. \\
+3 & \cod{ms-reportes} pasaba todas sus pruebas & Llamaba a \cod{ms-inventario} sin las cabeceras de identidad: toda importación de stock quedaba fallida. Las pruebas de cada servicio simulaban al otro. \\
+3 & El \cod{docker-compose} completo & No arrancaba: la base de \cod{ms-reportes} no tenía \emph{healthcheck}. Solo lo vio una corrida desde cero. \\
+3 & Los 57 objetos de Kubernetes, revisados de forma estática & Al desplegarlos de verdad, el clúster rechazó un contenedor que corría como \emph{root} y dos servicios se reiniciaban al arrancar antes que su base. \\
+3 & \cod{ms-compras} con su simulador de inventario & Moría si su PostgreSQL se reiniciaba, porque nadie había escuchado el error del \emph{pool}: un simulador que no se comporta como el servicio real esconde errores. \\
+3 & Las pruebas de rendimiento de Luis y de Brayan & En modo Gateway se quedaban esperando sin enviar peticiones (un candado que la preparación volvía a pedir): «un modo que nunca se ejecutó no está probado». \\
+4 & Mateo: un informe que marcaba un punto de quiebre & No existía: era un efecto de cómo Locust calcula los percentiles; y su prueba de autoescalado en Kubernetes medía mal un Gateway que sí escalaba. \\
+4 & Una prueba de estrés «sin errores» & Escondía a unos 130 usuarios esperando turno: el techo de unas 97 peticiones por segundo solo se veía en la curva de peticiones por segundo, no en el p95 ni en los errores. \\
+4 & El Gateway respondía 200 en las pruebas de rendimiento & Entre el 0,02 y el 4~\% de respuestas 500 (según la concurrencia) por un \emph{deadlock} de MySQL, visible solo al validar el cuerpo y el registro, no el código de estado. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hubo además errores de la propia herramienta sobre el proyecto, que muestran que la documentación que se le da también envejece:
+
+\begin{itemize}
+  \item La IA afirmó que el cliente web «no tenía \cod{/health}»: tenía \cod{/up}, que usaban su Dockerfile y los manifiestos. Se corrigió al verificarlo.
+  \item Al preparar este documento, el archivo de contexto del proyecto decía que solo \cod{ms-inventario} repetía la defensa de roles dentro del servicio; el código y los README mostraron que los seis servicios lo hacían desde el 21 de noviembre. Se corrigió en el texto.
+  \item Un guion de rendimiento heredado (\cod{recursos.sh}) tenía \cod{«\$PROYECTO»} con comillas angulares, que el \emph{shell} de macOS lee como parte del nombre de la variable.
+  \item Y hubo decisiones que la IA tomó sin consultar y que el equipo tenía prohibidas por regla: Locust como herramienta de carga (el README raíz decía k6), Bootstrap, Bootstrap Icons y las fuentes del rediseño. Las personas pueden vetarlas; quedaron registradas.
+\end{itemize}
+
+\section{Qué prácticas funcionaron}
+
+\begin{enumerate}
+  \item \textbf{El contrato es la fuente de verdad.} Lo que el contrato no decía se anotó como decisión (el libro D1 a D37 de \cod{ms-inventario}, los 33 \emph{rulings} del Gateway) para que una persona lo confirmara.
+  \item \textbf{Nada se da por terminado sin ejecutarlo contra algo real}, en este orden: pruebas unitarias, servicios reales en contenedores y Kubernetes. Cada nivel encontró defectos que el anterior no veía.
+  \item \textbf{Medir antes de optimizar, y comprobar la optimización con un experimento controlado}: misma pila, mismos datos, una sola variable. Y desconfiar del p95 cuando la base crece entre mediciones: la evidencia fue el conteo de errores.
+  \item \textbf{Separar «falló el equipo» de «falló el sistema».} Cuando el clúster de pruebas se cayó con el equipo saturado, la IA distinguió la causa y no «arregló» los manifiestos para hacer pasar la prueba.
+  \item \textbf{Decir lo que \emph{no} se verificó} (correo real, un clúster en la nube, HTTPS) en lugar de afirmarlo.
+  \item \textbf{Consultar antes de añadir herramientas, commits atómicos por componente y \emph{pull request} que explique los cambios en código ajeno.} Reglas simples que hicieron la IA predecible.
+  \item \textbf{Las personas deciden y firman.} Las decisiones importantes (qué librería, qué medir, qué entra a \cod{main}) fueron humanas; la IA propuso, ejecutó y verificó.
+\end{enumerate}
+
+\section{Riesgos y límites}
+
+\begin{itemize}
+  \item \textbf{Verificar cuesta.} El tiempo que se ahorra escribiendo se gasta en revisar. Un resultado generado que nadie comprende no es un resultado: quien lo entrega debe poder defenderlo.
+  \item \textbf{Sesgo común.} Los tres integrantes usaron la misma herramienta; si comparte un punto ciego, el equipo lo comparte también. La revisión humana cruzada (RNF12) es la defensa, y es justamente la que quedó incompleta.
+  \item \textbf{«Sin errores» no significa «correcto».} Una consola limpia, una prueba verde o una tabla sin errores solo afirman lo que se miró. Hay que decir qué se miró.
+  \item \textbf{La IA hace lo que entiende.} Entiende bien las instrucciones concretas y se desvía en las abiertas; su primera propuesta de optimización era incompleta y algunas conclusiones solo se sostuvieron al volver a medir.
+  \item \textbf{La documentación del proyecto es parte del sistema.} Tanto el archivo de contexto como los README deben actualizarse con el código, o la IA (y las personas) razonan con información vieja.
+\end{itemize}
+
+\section{Lo que haríamos distinto}
+
+\begin{itemize}
+  \item Probar desde el primer día contra los servicios reales y no solo contra simuladores, y correr desde el principio un \emph{docker-compose} completo.
+  \item Fijar al inicio las reglas de uso de la IA (consultar antes de herramientas nuevas, no confirmar \emph{commits} sin pedirlo) en lugar de descubrirlas tras un exceso.
+  \item Registrar la bitácora al día, no al final: las filas escritas semanas después pierden el detalle de lo que la IA hizo mal.
+  \item Programar la revisión humana cruzada de los \emph{pull request} como una tarea con fecha, no como una cortesía.
+\end{itemize}
+
+\section{Cierre}
+
+La IA aceleró el trabajo: este proyecto, con seis servicios, orquestación y un conjunto de pruebas de ese tamaño, habría sido difícil de terminar en un semestre sin ella. Pero lo que le dio valor al resultado fue lo que las personas hicieron alrededor: acotar el alcance, exigir una prueba para cada afirmación, medir con un experimento controlado y rectificar cuando la evidencia contradecía lo que la herramienta había dicho. Como lo escribió Mateo en su reflexión de la Entrega~4, la IA acelera el trabajo pero no reemplaza el criterio: entender por qué falla algo, medirlo y verificarlo en un entorno real siguen siendo responsabilidad de quien desarrolla.

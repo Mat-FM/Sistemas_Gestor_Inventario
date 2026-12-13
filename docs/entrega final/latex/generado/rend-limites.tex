@@ -1,0 +1,12 @@
+\begin{table}[H]\centering\small
+\caption{E01 con los límites normales y con Apache y MySQL subidos (experimento, no un cambio del repositorio).}\label{tab:rend-limites}
+\begin{tabular}{@{}p{6.4cm}rr@{}}\toprule \textbf{Métrica} & \textbf{Límites normales} & \textbf{Límites subidos}\\\midrule
+Procesos de Apache / conexiones de MySQL & 150 / 151 & 300 / 600\\
+Ritmo sostenido con 300 usuarios (pet./s) & 95,4 & 93,2\\
+Máximo en una ráfaga (pet./s, media de 10 s) & 99,2 & 197,7\\
+Segundos por encima de 1,4 veces el ritmo sostenido & 0 & 32\\
+Peticiones completadas & 24 320 & 27 697\\
+Errores & 0 (0,00\,\%) & 0 (0,00\,\%)\\
+p95 (ms) & 710 & 2 800\\
+Petición más lenta (s) & 135,9 & 6,1\\
+\bottomrule\end{tabular}\end{table}

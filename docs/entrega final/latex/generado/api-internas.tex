@@ -1,0 +1,17 @@
+\begin{longtable}{@{}p{2.8cm}p{1.4cm}p{6.2cm}p{6cm}@{}}
+\caption{Rutas internas, que solo llaman otros servicios y que el Gateway no publica.}\label{tab:api-internas}\\
+\toprule
+\textbf{Servicio} & \textbf{Método} & \textbf{Ruta interna} & \textbf{Qué hace}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Método} & \textbf{Ruta interna} & \textbf{Qué hace}\\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\texttt{ms-catalogo} & POST & \texttt{/\allowbreak{}internas/\allowbreak{}productos/\allowbreak{}lote} & Carga masiva de productos\\
+\texttt{ms-proveedores} & POST & \texttt{/\allowbreak{}internas/\allowbreak{}proveedores/\allowbreak{}lote} & Carga masiva de proveedores\\
+\texttt{ms-inventario} & POST & \texttt{/\allowbreak{}internas/\allowbreak{}saldos/\allowbreak{}carga-inicial} & Cargar los saldos iniciales (solo ms-reportes)\\
+\texttt{ms-notificaciones} & POST & \texttt{/\allowbreak{}internas/\allowbreak{}notificaciones} & Recibe un aviso de ms-inventario o ms-compras\\
+\end{longtable}

@@ -1,0 +1,197 @@
+\chapter{Documentación de la API}\label{cap:api}
+
+La API pública del sistema es la del API Gateway: \textbf{78 operaciones} bajo el prefijo \cod{/api}, de las cuales 12 atiende el propio Gateway (sesión, usuarios y roles) y 66 reenvía a los microservicios. Este capítulo resume las convenciones comunes, la matriz de permisos y todas las operaciones; la referencia completa de cada ruta (esquemas, ejemplos y todos los códigos de error) es la especificación OpenAPI 3.0.3 de cada componente, que se publica en su ruta \cod{/docs} (RNF08).
+
+\begin{nota}[Cómo se mantiene al día]
+Las tablas de este capítulo se \emph{generan} con \cod{herramientas/generar\_api.py} a partir de \cod{api-gateway/config/gateway\_routes.php} (método, ruta y roles) y de los \cod{openapi} de cada servicio (descripción y errores). Así no se desfasan del código: el generador avisa si una regla del Gateway no tiene su operación en el OpenAPI de su servicio; en esta versión las 66 coinciden.
+\end{nota}
+
+\section{Cómo consultar la documentación interactiva}
+
+\begin{table}[H]
+\centering
+\caption{Dónde está la especificación de cada componente.}\label{tab:docs}
+\small
+\begin{tabular}{@{}p{3.1cm}p{5.0cm}p{2.0cm}p{5.9cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Documento} & \textbf{Oper.} & \textbf{Cómo verla} \\
+\midrule
+API Gateway & \cod{api-gateway/openapi.yaml} & 12 & \cod{http://127.0.0.1:8000/docs} (pública) \\
+ms-catalogo & \cod{services/\allowbreak{}ms-catalogo/\allowbreak{}openapi.yaml} & 13 & \cod{/docs} del servicio, solo desde la red interna \\
+ms-proveedores & \cod{services/\allowbreak{}ms-proveedores/\allowbreak{}openapi.yaml} & 11 & ídem \\
+ms-inventario & \cod{services/\allowbreak{}ms-inventario/\allowbreak{}openapi.yaml} & 25 & ídem (Swagger UI y \cod{/docs/openapi.yaml}) \\
+ms-compras & \cod{services/\allowbreak{}ms-compras/\allowbreak{}openapi.yaml} & 10 & ídem \\
+ms-notificaciones & \cod{services/\allowbreak{}ms-notificaciones/\allowbreak{}openapi.json} & 8 & ídem \\
+ms-reportes & \cod{services/\allowbreak{}ms-reportes/\allowbreak{}openapi.yaml} & 9 & ídem \\
+\bottomrule
+\end{tabular}
+\fuente{Conteo de operaciones (\cod{get}, \cod{post}, \cod{put}, \cod{patch}, \cod{delete}) de cada documento; incluyen \cod{/health} y las rutas internas.}
+\end{table}
+
+Para ver un microservicio sin exponerlo, en Compose están publicados solo en \cod{127.0.0.1} \cod{ms-inventario} (3001), \cod{ms-compras} (3002) y \cod{ms-notificaciones} (5001); en Kubernetes se usa \cod{kubectl port-forward}.
+
+\section{Convenciones comunes}
+
+\begin{itemize}
+  \item \textbf{Rutas.} Las públicas llevan el prefijo \cod{/api} (por ejemplo \cod{GET /api/productos/\{id\}}); el Gateway las reenvía al servicio sin ese prefijo. Las tablas de las secciones siguientes muestran la ruta pública.
+  \item \textbf{Autenticación.} Toda ruta exige \cod{Authorization: Bearer <token JWT>}, salvo el inicio de sesión. Hacia los servicios viajan las cabeceras \cod{X-User-Id}, \cod{X-User-Rol}, \cod{X-User-Bodega} y \cod{X-Request-Id}.
+  \item \textbf{Formato.} JSON en UTF-8; fechas en ISO~8601 (\cod{2026-10-25T14:32:05Z}).
+  \item \textbf{Filtros.} Parámetros de consulta, todos opcionales salvo que se indique (por ejemplo \cod{GET /api/saldos?id\_producto=25\&id\_bodega=1}). En los cuerpos JSON un campo terminado en \cod{?} es opcional.
+  \item \textbf{Listados.} Paginados con \cod{?pagina=1\&por\_pagina=20} (máximo 100) y respuesta \cod{\{"datos": [...], "meta": \{"pagina", "por\_pagina", "total"\}\}}.
+  \item \textbf{Errores.} Siempre \cod{\{"error": \{"codigo", "mensaje", "detalles"\}\}}. Códigos HTTP: 400 petición mal formada, 401 sin autenticar, 403 sin permiso, 404 no existe, 409 conflicto (duplicado, estado no permitido, stock insuficiente), 422 datos no válidos, 429 demasiadas peticiones y 503 un servicio del que depende no responde. El 500 nunca trae traza.
+  \item \textbf{Idempotencia.} Las operaciones que registran movimientos (movimientos, recepciones, devoluciones, traslados) exigen la cabecera \cod{Idempotency-Key}; una repetición devuelve la respuesta original sin duplicar.
+  \item \textbf{Baja lógica.} Lo que tiene historia se inactiva con \cod{POST /<recurso>/\{id\}/inactivar} y se reactiva con \cod{/activar}.
+  \item \textbf{Rutas internas.} Las que empiezan por \cod{/internas} solo las llaman otros servicios; el Gateway no las publica. \cod{GET /health} y \cod{GET /docs} de cada servicio tampoco pasan por el Gateway.
+\end{itemize}
+
+Los códigos de error comunes de aplicación son \cod{PETICION\_MAL\_FORMADA}, \cod{NO\_AUTENTICADO}, \cod{SIN\_PERMISO}, \cod{NO\_EXISTE}, \cod{CONFLICTO}, \cod{DATOS\_NO\_VALIDOS}, \cod{DEMASIADAS\_PETICIONES}, \cod{SERVICIO\_NO\_DISPONIBLE} y \cod{ERROR\_INTERNO}, más los propios de cada contrato (\cod{CORREO\_DUPLICADO}, \cod{CODIGO\_DUPLICADO}, \cod{STOCK\_INSUFICIENTE}, \cod{LOTE\_VENCIDO}\ldots).
+
+\section{Enrutamiento del Gateway}
+
+\begin{table}[H]
+\centering
+\caption{A qué componente reenvía el Gateway cada grupo de rutas públicas.}\label{tab:enrutamiento}
+\small
+\begin{tabular}{@{}p{8.3cm}p{3.2cm}p{4.4cm}@{}}
+\toprule
+\textbf{Prefijo público} & \textbf{Destino} & \textbf{Ruta interna} \\
+\midrule
+\cod{/api/auth/}, \cod{/api/usuarios/}, \cod{/api/roles} & API Gateway & Se atiende en el propio Gateway \\
+\cod{/api/productos/}, \cod{/api/categorias/} & ms-catalogo & La misma ruta, sin \cod{/api} \\
+\cod{/api/proveedores/} & ms-proveedores & La misma ruta, sin \cod{/api} \\
+\cod{/api/bodegas/}, \cod{/api/saldos/}, \cod{/api/umbrales/}, \cod{/api/movimientos/}, \cod{/api/lotes/}, \cod{/api/traslados/}, \cod{/api/conteos/} & ms-inventario & La misma ruta, sin \cod{/api} \\
+\cod{/api/ordenes-compra/}, \cod{/api/devoluciones-proveedor/} & ms-compras & La misma ruta, sin \cod{/api} \\
+\cod{/api/notificaciones/}, \cod{/api/preferencias/}, \cod{/api/configuracion-alertas} & ms-notificaciones & La misma ruta, sin \cod{/api} \\
+\cod{/api/reportes/}, \cod{/api/indicadores}, \cod{/api/importaciones/} & ms-reportes & La misma ruta, sin \cod{/api} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Matriz de permisos por rol}
+
+La tabla~\ref{tab:matriz} traduce los cuatro roles en los permisos que aplica el Gateway y que repiten los servicios. «Ver» es solo consulta (\cod{GET}) y «Su bodega» significa que el operador solo opera sobre la bodega que tiene asignada.
+
+\begin{table}[H]
+\centering
+\caption{Matriz de permisos por rol.}\label{tab:matriz}
+\small
+\begin{tabular}{@{}p{6.7cm}cccc@{}}
+\toprule
+\textbf{Operación} & \textbf{Administrador} & \textbf{Operador de bodega} & \textbf{Vendedor} & \textbf{Contador} \\
+\midrule
+Usuarios, roles y restablecimiento de contraseñas & Sí & --- & --- & --- \\
+Productos y categorías & Sí & Ver & Ver & Ver \\
+Proveedores y sus productos & Sí & Ver & --- & --- \\
+Bodegas & Sí & Ver & Ver & Ver \\
+Existencias por bodega & Sí & Sí & Sí & Sí \\
+Umbrales de stock & Sí & --- & --- & --- \\
+Entradas, salidas, ajustes y devoluciones de cliente & Sí & Su bodega & --- & --- \\
+Lotes y sugerencia de salida & Sí & Su bodega & --- & --- \\
+Traslados & Sí & Su bodega & --- & --- \\
+Kardex & Sí & Su bodega & --- & Ver \\
+Programar y aprobar conteos físicos & Sí & --- & --- & --- \\
+Registrar cantidades contadas & Sí & Su bodega & --- & --- \\
+Crear órdenes de compra y cambiar su estado & Sí & Ver & --- & --- \\
+Recibir mercancía y devolver a proveedor & Sí & Su bodega & --- & --- \\
+Notificaciones de su rol y preferencia de correo & Sí & Sí & Sí & Sí \\
+Configuración de alertas & Sí & --- & --- & --- \\
+Reportes, panel de indicadores y auditoría & Sí & --- & --- & Sí \\
+Importación masiva & Sí & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\fuente{Tabla 5 de la Entrega 2 \cite{e2}.}
+\end{table}
+
+\section{Operaciones públicas}
+
+En las tablas siguientes, la columna \emph{Roles} usa ADM (administrador), OPE (operador de bodega), VEN (vendedor), CON (contador) y «Todos» (los cuatro). La columna \emph{Errores} lista los códigos de error propios de la operación según su OpenAPI; el 401 y el 500 pueden darse en cualquier ruta y no se repiten.
+
+\subsection{API Gateway (Laravel)}
+{\small\input{generado/api-gateway}}
+
+\begin{nota}[Cambio de contraseña pendiente]
+Mientras un usuario tenga el cambio de contraseña pendiente (el primer administrador, un usuario recién creado o uno al que le restablecieron la contraseña), solo funcionan \cod{PUT /api/auth/contrasena} y \cod{POST /api/auth/logout}; cualquier otra ruta responde 403 \cod{CAMBIO\_CONTRASENA\_REQUERIDO} («Debe cambiar su contraseña antes de continuar»).
+\end{nota}
+
+\subsection{ms-catalogo (Laravel)}
+{\small\input{generado/api-ms-catalogo}}
+
+\subsection{ms-proveedores (Laravel)}
+{\small\input{generado/api-ms-proveedores}}
+
+\subsection{ms-inventario (Express)}
+{\small\input{generado/api-ms-inventario}}
+
+\subsection{ms-compras (Express)}
+{\small\input{generado/api-ms-compras}}
+
+\subsection{ms-notificaciones (Flask)}
+{\small\input{generado/api-ms-notificaciones}}
+
+\subsection{ms-reportes (Flask)}
+{\small\input{generado/api-ms-reportes}}
+
+\section{Rutas internas}
+
+Las rutas de la tabla~\ref{tab:api-internas} las llaman solo otros servicios dentro de la red; el Gateway no las publica y por eso no tienen roles. Las de carga masiva de \cod{ms-reportes} (llamada 7 de la tabla~\ref{tab:llamadas}) envían las filas válidas en bloques; la de saldos exige la identidad del usuario y una \cod{Idempotency-Key} derivada del contenido de cada bloque.
+
+{\small\input{generado/api-internas}}
+
+\section{Ejemplos}
+
+Los ejemplos usan \cod{curl} contra el Gateway local (\cod{http://127.0.0.1:8000}); los cuerpos de movimiento y de error son los de la especificación OpenAPI de \cod{ms-inventario}.
+
+\subsection{Iniciar sesión}
+
+\begin{consola}
+curl -s -X POST http://127.0.0.1:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@example.com","contrasena":"MiClave2026"}'
+\end{consola}
+
+La respuesta (200) trae el token, su vigencia en segundos y el usuario con su rol y bodega:
+
+\begin{json}
+{ "token": "eyJhbGciOiJIUzI1NiIs...", "expira_en": 3600,
+  "usuario": { "id_usuario": 3, "nombre": "Omar Operador", "rol": "OPERADOR_BODEGA",
+               "id_bodega": 7, "activo": true, "debe_cambiar_contrasena": false } }
+\end{json}
+
+\subsection{Listar con filtros y paginación}
+
+\begin{consola}
+curl -s "http://127.0.0.1:8000/api/saldos?id_producto=25&pagina=1&por_pagina=20" \
+  -H "Authorization: Bearer $TOKEN"
+\end{consola}
+
+\begin{json}
+{ "datos": [ { "id_saldo": 12, "id_producto": 25, "id_bodega": 1, "cantidad_disponible": 45,
+                  "fecha_actualizacion": "2026-11-20T15:04:10Z" } ],
+  "meta":  { "pagina": 1, "por_pagina": 20, "total": 1 } }
+\end{json}
+
+\subsection{Registrar una entrada con lote (idempotente)}
+
+\begin{consola}
+curl -s -X POST http://127.0.0.1:8000/api/movimientos \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6f1c2b7e-0a54-4d7d-9f0f-3b2f9d2a6c10' \
+  -d '{"tipo":"ENTRADA","id_producto":25,"id_bodega":1,"cantidad":40,
+       "lote":{"codigo_lote":"L2026-114","fecha_vencimiento":"2027-03-01"},
+       "documento_referencia":"FAC-4521","observacion":"Recepción de pedido"}'
+\end{consola}
+
+Responde 201 con el movimiento y su \cod{saldo\_resultante}. Si la misma petición llega otra vez con la misma clave, el servicio devuelve la respuesta original y no suma las 40 unidades de nuevo.
+
+\subsection{Errores}
+
+Una salida mayor que el stock disponible responde 409:
+
+\begin{json}
+{ "error": { "codigo": "STOCK_INSUFICIENTE",
+             "mensaje": "No hay stock suficiente en la bodega para este movimiento",
+             "detalles": [ { "campo": "cantidad", "mensaje": "Disponible: 3; solicitado: 5",
+                             "disponible": 3, "solicitado": 5 } ] } }
+\end{json}
+
+Al superar el límite de peticiones el Gateway responde 429 con la cabecera \cod{Retry-After} (segundos que faltan para que el límite se renueve) y el mismo formato de error con el código \cod{DEMASIADAS\_PETICIONES}.

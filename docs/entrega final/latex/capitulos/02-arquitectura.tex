@@ -1,0 +1,196 @@
+\chapter{Arquitectura final}\label{cap:arquitectura}
+
+Este capítulo describe el sistema como quedó construido. Parte del diseño de la Entrega~2 \cite{e2} y señala en la sección~\ref{sec:cambios} lo que cambió al implementarlo y probarlo.
+
+\section{Vista general}
+
+El cliente web habla solo con el API Gateway. El Gateway verifica al usuario, revisa su rol y reenvía la petición por REST al microservicio que corresponde. Cada uno de los seis microservicios tiene su propia base de datos, a la que ningún otro componente accede (RNF02) \cite{dbxservice}, y solo el Gateway y el cliente web son accesibles desde fuera de la red interna (RNF09). La figura~\ref{fig:arquitectura} resume la arquitectura y la figura~\ref{fig:llamadas} las llamadas entre servicios.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figuras/arquitectura}}
+\caption{Arquitectura general del sistema. Elaboración propia.}\label{fig:arquitectura}
+\end{figure}
+
+\section{Componentes y tecnología}
+
+Solo se usan los frameworks y bases de datos vistos en clase (RNF15): Laravel, Express y Flask, con MySQL y PostgreSQL. El Gateway lo programó el equipo, sin Kong ni otros gateways de terceros (RNF09). La tabla~\ref{tab:componentes} resume cada componente.
+
+\begin{table}[H]
+\centering
+\caption{Componentes del sistema, tecnología y responsabilidad.}\label{tab:componentes}
+\small
+\begin{tabular}{@{}p{2.55cm}p{2.7cm}p{1.9cm}p{1.0cm}p{7.2cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Tecnología} & \textbf{Base de datos} & \textbf{Puerto} & \textbf{Responsabilidad (requerimientos)} \\
+\midrule
+API Gateway & Laravel 13, PHP 8.4 & MySQL 8.4 & 8000 & Entrada única, usuarios, roles, sesión JWT, permisos y límite de peticiones (RF07, RF08, RNF07, RNF09, RNF19) \\
+ms-catalogo & Laravel 12 & MySQL 8.4 & 8000 & Productos, categorías en dos niveles, búsqueda y filtros (RF01, RF02, RF12) \\
+ms-proveedores & Laravel 12 & MySQL 8.4 & 8000 & Proveedores y productos que suministran (RF03) \\
+ms-inventario & Express 5, Node 22 (Knex, \cod{pg}) & PostgreSQL 16 & 3000 & Bodegas, saldos, umbrales, lotes con FEFO, kardex, traslados y conteos (RF04, RF05, RF09, RF10, RF13, RF15, RF17, RF18) \\
+ms-compras & Express 5, Node 22 & PostgreSQL 16 & 3000 & Órdenes de compra, recepción total o parcial y devoluciones a proveedor (RF06, RF13) \\
+ms-notificaciones & Flask 3, Python 3.12 (Gunicorn) & PostgreSQL 16 & 5000 & Alertas en pantalla y por correo, revisión diaria de vencimientos y stock bajo (RF09, RF17) \\
+ms-reportes & Flask 3, Python 3.14 (Gunicorn) & PostgreSQL 16 & 5000 & Reportes en JSON, CSV y PDF, panel de indicadores, importación masiva (RF11, RF14, RF15, RF16) \\
+Cliente web & Laravel 13, Blade, Bootstrap 5 & Ninguna & 8000 & Interfaz adaptable que solo se comunica con el Gateway (RNF21) \\
+\bottomrule
+\end{tabular}
+\fuente{README de cada componente y \cod{docker-compose.yml}. El puerto es el de cada servicio dentro de la red interna.}
+\end{table}
+
+\section{Flujo de una petición}\label{sec:flujo}
+
+\begin{enumerate}
+  \item El cliente web (o cualquier cliente) envía \cod{/api/...} con la cabecera \cod{Authorization: Bearer <token JWT>}.
+  \item El Gateway asigna un identificador a la petición (\cod{X-Request-Id}, siempre generado por él) y registra su duración.
+  \item Verifica el token y \textbf{relee al usuario de su base de datos en cada petición}: el rol y la bodega salen de la base y no del token, así que un cambio de rol o una baja se aplican de inmediato.
+  \item Aplica el límite de peticiones (100 por minuto por usuario) y comprueba que el usuario no tenga un cambio de contraseña pendiente.
+  \item Busca la ruta en su tabla de permisos (66 reglas, sección~\ref{sec:permisos}). Si no está, responde 404; si el rol no la tiene, 403.
+  \item Quita el prefijo \cod{/api}, agrega \cod{X-User-Id}, \cod{X-User-Rol}, \cod{X-User-Bodega} (solo operadores de bodega) y \cod{X-Request-Id}, y reenvía por REST/JSON al servicio, esperando como máximo 3~s. Si el servicio no responde, devuelve 503.
+\end{enumerate}
+
+El orden de los \emph{middleware} del Gateway es \texttt{AssignRequestId} $\rightarrow$ \texttt{LogRequest} $\rightarrow$ \texttt{jwt} $\rightarrow$ \texttt{throttle:api} $\rightarrow$ \texttt{cambio.contrasena}; que la verificación del token vaya antes del límite hace que este cuente por usuario y no por dirección IP. El proxy usa una lista permitida de cabeceras del cliente, descarta y repone siempre las de identidad, conserva la consulta tal cual, reconstruye \cod{multipart/form-data} (para las importaciones) y no sigue redirecciones.
+
+\subsection{Sesión}
+
+La sesión es un JWT firmado, sin estado, válido 60 minutos \cite{jwt}; las contraseñas se guardan con bcrypt (RNF07). Como no hay estado en el servidor, el Gateway puede escalar a varias copias sin compartir memoria. Para poder cerrar una sesión antes de que venza, cada usuario tiene una marca \cod{sesiones\_desde}: restablecer su contraseña o inactivarlo invalida todos los tokens emitidos antes de esa marca. Cambiar la propia contraseña no revoca nada, por decisión del contrato.
+
+\section{Comunicación entre servicios}
+
+Toda la comunicación es REST con JSON (RNF01) y no hay intermediario de mensajería. Los servicios se encuentran por su nombre (DNS interno de Docker o de Kubernetes \cite{k8sdns}) y reciben las direcciones de los demás en variables de entorno, nunca escritas en el código (RNF14). Entre servicios solo existen las nueve llamadas de la tabla~\ref{tab:llamadas} (figura~\ref{fig:llamadas}).
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\linewidth}{!}{\input{figuras/llamadas}}
+\caption{Llamadas entre servicios; los números corresponden a la tabla~\ref{tab:llamadas}.}\label{fig:llamadas}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Las nueve llamadas entre servicios.}\label{tab:llamadas}
+\small
+\begin{tabular}{@{}cp{3.7cm}p{4.9cm}p{1.9cm}p{3.6cm}@{}}
+\toprule
+\textbf{N.°} & \textbf{Origen $\rightarrow$ destino} & \textbf{Para qué} & \textbf{Tipo} & \textbf{Operación} \\
+\midrule
+1 & ms-inventario $\rightarrow$ ms-catalogo & Confirmar que el producto existe & Espera & \cod{GET /productos/\{id\}} \\
+2 & ms-compras $\rightarrow$ ms-inventario & Registrar la entrada por recepción o la salida por devolución & Espera & \cod{POST /movimientos} \\
+3 & ms-inventario $\rightarrow$ ms-notificaciones & Avisar de un producto bajo el umbral & Aviso & \cod{POST /internas/notificaciones} \\
+4 & ms-compras $\rightarrow$ ms-notificaciones & Avisar que una orden se recibió & Aviso & \cod{POST /internas/notificaciones} \\
+5 & ms-notificaciones $\rightarrow$ ms-inventario & Revisión diaria de vencimientos y stock bajo & Espera & \cod{GET /lotes}, \cod{/saldos/bajo-umbral} \\
+6 & ms-reportes $\rightarrow$ inventario, catálogo y compras & Datos de los reportes y del panel & Espera & Consultas \cod{GET} \\
+7 & ms-reportes $\rightarrow$ catálogo, proveedores e inventario & Enviar las filas válidas de la carga masiva & Espera & \cod{POST /internas/*/lote} y \cod{carga-inicial} \\
+8 & ms-catalogo $\rightarrow$ ms-proveedores & Productos de un proveedor (filtro RF12) & Espera & \cod{GET /proveedores/\{id\}/productos} \\
+9 & ms-notificaciones $\rightarrow$ servidor de correo & Enviar las alertas por correo (RF09) & Aviso & Envío SMTP \\
+\bottomrule
+\end{tabular}
+\fuente{Tabla 2 de la Entrega 2, verificada contra los README de los servicios.}
+\end{table}
+
+Hay dos tipos de llamada. En las \textbf{llamadas con espera} el servicio necesita el resultado; si el destino no responde, la operación se rechaza con 503. En los \textbf{avisos} el servicio guarda primero su operación y después avisa; si el destino falla, el fallo solo se anota en el registro, de modo que un fallo de notificaciones o de reportes nunca impide registrar un movimiento.
+
+\subsection{Resiliencia (RNF18)}
+
+Cada llamada espera como máximo 3~s. Solo se reintentan las operaciones que no se duplican al repetirse (consultas y operaciones con clave de idempotencia), hasta tres veces con esperas de 0,2, 0,4 y 0,8~s. Tras cinco fallos seguidos, un cortacircuitos deja de llamar al servicio durante 30~s. El estado del cortacircuitos vive en la memoria de cada proceso, por lo que cada copia lleva el suyo.
+
+Las pruebas de funcionamiento apagan uno por uno los seis microservicios y las siete bases de datos y comprueban que lo que no depende del componente caído sigue funcionando y que lo que sí depende responde 503 y no 500 (capítulo~\ref{cap:calidad}). Dos casos concretos: el panel de indicadores de \cod{ms-reportes} responde con \cod{null} en lo que no puede calcular y lista \cod{no\_disponibles} en lugar de fallar entero; y con la base de datos inalcanzable los servicios responden 503 (decisión D35 de \cod{ms-inventario}).
+
+\section{Datos}
+
+Cada componente, incluido el Gateway, es dueño exclusivo de su base de datos (RNF02). No hay claves foráneas entre servicios: cuando un servicio se refiere a un dato de otro guarda solo su identificador (\cod{id\_producto}, \cod{id\_usuario}) y lo valida llamando a la API del servicio dueño. Lo que tiene historia se da de baja (\cod{POST /<recurso>/\{id\}/inactivar} y \cod{/activar}) y no se borra. Las columnas están en minúsculas, sin tildes y con guion bajo. \cod{ms-reportes} no guarda reportes: los calcula en el momento con datos de los demás servicios, y su base solo guarda las importaciones masivas. La tabla~\ref{tab:entidades} lista las entidades de cada componente; los diagramas entidad-relación de Chen \cite{chen} están en la Entrega~2.
+
+\begin{table}[H]
+\centering
+\caption{Entidades de cada componente.}\label{tab:entidades}
+\small
+\begin{tabular}{@{}p{3.1cm}p{2.6cm}p{10.2cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Base de datos} & \textbf{Entidades} \\
+\midrule
+API Gateway & MySQL & Rol, Usuario \\
+ms-catalogo & MySQL & Categoria, Producto \\
+ms-proveedores & MySQL & Proveedor, ProveedorProducto \\
+ms-inventario & PostgreSQL & Bodega, Saldo, Lote, Movimiento, Traslado, Conteo, DetalleConteo, UmbralProducto \\
+ms-compras & PostgreSQL & OrdenCompra, DetalleOrden, Recepcion, DevolucionProveedor \\
+ms-notificaciones & PostgreSQL & Notificacion, Preferencia, Configuracion \\
+ms-reportes & PostgreSQL & Importacion, ErrorImportacion \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Consistencia del inventario}
+
+\cod{ms-inventario} es el servicio más exigente. Toda operación que cambia stock pasa por un único motor que bloquea el saldo del par producto--bodega (\cod{SELECT ... FOR UPDATE}) antes de tocar los lotes, en orden FEFO; con varios saldos, por bodega y luego por producto, para evitar bloqueos cruzados. Las restricciones \cod{CHECK} de la base impiden saldos, lotes o resultados negativos aunque fallara el código. Cada movimiento deja su autor y el saldo resultante, de modo que el kardex de un producto y bodega coincide con la secuencia de saldos. Una salida nunca despacha un lote vencido (decisión D36); lo vencido se da de baja con un ajuste o con una devolución a proveedor.
+
+\subsection{Idempotencia (RNF17)}
+
+Movimientos, recepciones, devoluciones y traslados llevan la cabecera \cod{Idempotency-Key}. Una repetición con la misma clave devuelve la respuesta original sin duplicar la operación; la unicidad la sostiene un índice único sobre la clave del movimiento. En \cod{ms-compras}, que registra un movimiento en inventario por cada línea recibida, la clave de la petición se combina con cada línea recibida, de modo que repetir una recepción que falló a medias registra solo las líneas faltantes.
+
+\section{Seguridad}\label{sec:permisos}
+
+La seguridad se aplica en capas y ninguna depende de que la anterior sea perfecta:
+
+\begin{description}[style=nextline,leftmargin=1.4em]
+  \item[Gateway] Verifica el JWT, relee al usuario, aplica el límite de peticiones (100 por minuto por usuario; 10 intentos de inicio de sesión por minuto por IP, con 429 y \cod{Retry-After}, RNF19 \cite{rfc6585}) y la tabla de permisos \cod{config/gateway\_routes.php}: 66 reglas transcritas de la matriz de roles, una por operación publicada. Lo que no está en la tabla no se reenvía.
+  \item[Cada servicio] Los seis microservicios \textbf{repiten} la matriz de roles dentro del servicio (\cod{config/permisos.php} en los de Laravel, \cod{src/routes/permisos.js} en los de Express y \cod{app/permisos.py} en los de Flask) y una prueba de cada uno compara su tabla con la del Gateway. Una petición sin \cod{X-User-Rol} se considera llamada interna de otro servicio y no se restringe. En \cod{ms-inventario} quedan exentas dos lecturas (\cod{GET /saldos/bajo-umbral} y \cod{GET /lotes}) porque \cod{ms-reportes} las hace con la identidad del contador para el panel de indicadores.
+  \item[Bodega] \cod{ms-inventario} y \cod{ms-compras} limitan al operador de bodega a la bodega de \cod{X-User-Bodega}.
+  \item[Red] Solo el Gateway y el cliente web salen de la red interna. En Compose todos los puertos se publican únicamente en \cod{127.0.0.1}. En Kubernetes el Ingress enruta solo a esos dos componentes y 16 \emph{NetworkPolicy} dejan todo cerrado salvo lo que necesitan las nueve llamadas; cada base solo la alcanza su servicio.
+  \item[Secretos y errores] Las contraseñas, \cod{APP\_KEY} y \cod{JWT\_SECRET} se generan al instalar y no están en el repositorio (\cod{.env} no se versiona; en Kubernetes son \emph{Secret}). Los errores 500 nunca incluyen traza ni mensaje interno, ni con la depuración activada.
+\end{description}
+
+\section{Observabilidad}
+
+Cada petición produce un registro JSON de una línea con el servicio, el \cod{request\_id}, el método, la ruta, el estado, el usuario y la duración (RNF10). El Gateway siempre genera el \cod{X-Request-Id} y los servicios lo propagan en las llamadas entre sí, así que una operación se sigue por los registros de todos los componentes. Cada servicio expone \cod{GET /health} (el de \cod{ms-compras} y \cod{ms-notificaciones} incluye el estado de sus cortacircuitos) y \cod{GET /docs} con su especificación OpenAPI (RNF08); ambas rutas no pasan por el Gateway, salvo el \cod{/docs} del propio Gateway, que es público.
+
+\section{Despliegue}\label{sec:despliegue}
+
+\subsection{Docker Compose}
+
+El \cod{docker-compose.yml} define 15 contenedores permanentes (siete bases de datos, seis microservicios, el Gateway y el cliente web) y cinco contenedores de migraciones que terminan al acabar. Las migraciones van en un paso aparte y no al arrancar, porque con varias copias arrancando a la vez correrían a la vez. Las bases tienen \emph{healthcheck} y los servicios dependen de que estén sanas; las de MySQL tienen un periodo de arranque de 150~s porque en equipos cargados tardan.
+
+\subsection{Kubernetes}
+
+Los manifiestos usan \emph{kustomize} (\cod{kubectl apply -k k8s}) y suman 57 objetos: 15 cargas (siete \emph{StatefulSet} de base de datos con 1~GiB cada una y ocho \emph{Deployment}), 15 \emph{Service} de tipo \cod{ClusterIP}, las \emph{Job} de migración, un Ingress, 16 \emph{NetworkPolicy} y dos \emph{HorizontalPodAutoscaler}. Una revisión estática (\cod{k8s/verificar.py}, que corre en la CI) comprueba, entre otras cosas, que cada Service apunte a un pod y puerto que existen, que cada Secret referenciado exista y que los HPA sean de 1 a 4 copias al 70~\% de procesador.
+
+\textbf{Autoescalado (RNF05).} Solo el Gateway y \cod{ms-inventario} escalan de 1 a 4 copias cuando la CPU supera el 70~\%. Ningún dato de sesión vive en memoria, y el contador del límite de peticiones del Gateway se guarda en la base (\cod{CACHE\_STORE=database}) para que las copias lo compartan. \cod{ms-compras} y \cod{ms-notificaciones} se quedan en una copia: aplican migraciones al arrancar y \cod{ms-notificaciones} programa su revisión diaria dentro del proceso, que con dos copias correría dos veces.
+
+\begin{nota}[Qué se comprobó en Kubernetes]
+El 19 de noviembre de 2026 los manifiestos se desplegaron en un clúster local de kind: arranque sin reinicios, migraciones, Ingress, aislamiento por \emph{NetworkPolicy} (un pod sin permiso no llega a ningún servicio ni base), persistencia de las bases al reiniciar un pod, las 53 pruebas de funcionamiento de entonces y el autoescalado de \cod{ms-inventario} de 1 a 4 copias. Esas pruebas encontraron y corrigieron dos defectos de los manifiestos. Una repetición completa el 12 de diciembre no pudo concluirse porque el equipo de desarrollo estaba saturado por otro programa (el servidor de la API del clúster fue terminado por el sistema), lo que no es un defecto de los manifiestos. \textbf{No} se probó en un clúster real con varios nodos ni con HTTPS.
+\end{nota}
+
+\subsection{Integración continua}
+
+Hay un flujo de GitHub Actions para cada componente (Gateway, los seis microservicios, el cliente web) y otro para los manifiestos de Kubernetes. Cada uno corre en cada \emph{pull request} que toque su carpeta: instala dependencias, ejecuta el análisis de código (Pint en los de Laravel, ESLint en los de Express y \cod{ruff} en los de Flask), las pruebas y, donde aplica, el umbral de cobertura del 60~\% (RNF20).
+
+\section{Qué cambió respecto al diseño de la Entrega 2}\label{sec:cambios}
+
+La tabla~\ref{tab:cambios} reúne las decisiones que el diseño original no resolvía o que las pruebas obligaron a cambiar.
+
+\begin{table}[H]
+\centering
+\caption{Cambios y decisiones de la implementación respecto al diseño.}\label{tab:cambios}
+\small
+\begin{tabular}{@{}p{3.4cm}p{12.5cm}@{}}
+\toprule
+\textbf{Tema} & \textbf{Qué se hizo y por qué} \\
+\midrule
+Roles en los servicios & El diseño ponía la autorización solo en el Gateway. Se repitió la matriz dentro de los seis servicios (defensa en profundidad) con una prueba que la compara con la del Gateway. \\
+Revocación de sesiones & Se agregó \cod{sesiones\_desde} para invalidar tokens al restablecer la contraseña o inactivar a un usuario, que un JWT sin estado no permitía. \\
+Contador del límite & El almacén de caché es la base de datos para que las copias del Gateway compartan el contador. Al medir su rendimiento apareció un \emph{deadlock} de MySQL que producía respuestas 500; se corrigió con un almacén que reintenta (sección~\ref{sec:antesdespues}). \\
+Lotes vencidos & Una salida ya no despacha lotes vencidos (D36): antes el FEFO empezaba justo por ellos. \\
+Base de datos caída & Cinco servicios respondían 500 y uno moría si su PostgreSQL se reiniciaba; ahora responden 503 y se recuperan (D35). \\
+Indicadores parciales & El panel de \cod{ms-reportes} ya no falla entero si cae un servicio: devuelve \cod{null} y lista \cod{no\_disponibles}. \\
+Reportes escalables & Los reportes pedían todo el catálogo página por página; con 15\,000 productos no cumplían RNF06. Ahora piden las páginas en paralelo y reutilizan el catálogo 30~s (sección~\ref{sec:mateo}). El kardex sin filtros tiene un tope de 5\,000 filas (422 en lugar de 503). \\
+Cliente web & No tiene base de datos: la sesión viaja en una cookie cifrada \cod{HttpOnly} con el token del Gateway. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitaciones conocidas}
+
+\begin{itemize}
+  \item \textbf{Techo del Gateway.} Sostiene unas 95 a 97 peticiones por segundo, con unos 170 usuarios simultáneos. Más allá, los usuarios esperan turno sin errores (hasta más de dos minutos en la cola de Apache, de 150 procesos), y como la CPU no se satura el autoescalado por CPU no lo detectaría (sección~\ref{sec:estres}). Un experimento mostró que subir los topes de Apache y MySQL elimina esas esperas pero no sube el ritmo: la causa del techo sigue sin identificar (sección~\ref{sec:limites}).
+  \item Las alertas se dirigen todas al rol administrador.
+  \item El correo real (SMTP) no se probó: las alertas se verifican en pantalla y el envío con un doble en las pruebas unitarias.
+  \item \cod{ingress-nginx} fue archivado en marzo de 2026; sirve para la entrega, pero para producción conviene migrar a otro controlador.
+  \item Aún falta la reseña humana de los \emph{pull request} por otro integrante (RNF12): varios se fusionaron con la integración continua en verde.
+\end{itemize}

@@ -1,0 +1,215 @@
+\chapter{Manual de instalación}\label{cap:instalacion}
+
+Este manual explica cómo poner en marcha el sistema completo de dos formas: con \textbf{Docker Compose} (en un solo equipo, para desarrollo, pruebas y demostraciones; es la forma recomendada para empezar) y con \textbf{Kubernetes} (el despliegue orquestado, RNF04), primero en un clúster local de prueba (kind) y luego en un clúster propio. La versión completa y vigente está en \cod{docs/manual-de-instalacion.md}.
+
+\begin{nota}[Qué se verificó]
+Los pasos de Docker Compose se ejecutaron sobre una copia limpia del repositorio: el sistema arrancó con sus 15 contenedores sanos, el primer administrador entró, cambió su contraseña y las consultas por el Gateway respondieron. Los manifiestos de Kubernetes se desplegaron en un clúster kind con \cod{k8s/probar-en-kind.sh}.
+\end{nota}
+
+\section{Qué se instala}
+
+\begin{table}[H]
+\centering
+\caption{Componentes que se instalan y cómo se accede a ellos.}\label{tab:instala}
+\small
+\begin{tabular}{@{}p{3.2cm}p{4.2cm}p{2.5cm}p{6.0cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Tecnología} & \textbf{Base de datos} & \textbf{Acceso} \\
+\midrule
+Cliente web & Laravel (Blade + Bootstrap) & --- & \textbf{Publicado}: es la interfaz de los usuarios \\
+API Gateway & Laravel & MySQL & \textbf{Publicado}: única entrada a los microservicios (\cod{/api/...}) y su documentación (\cod{/docs}) \\
+ms-catalogo, ms-proveedores & Laravel & MySQL & Solo dentro de la red del sistema \\
+ms-inventario, ms-compras & Express (Node.js) & PostgreSQL & Dentro de la red (en Compose, publicados solo en \cod{127.0.0.1}) \\
+ms-notificaciones & Flask & PostgreSQL & Dentro de la red (en Compose, publicado solo en \cod{127.0.0.1}) \\
+ms-reportes & Flask & PostgreSQL & Solo dentro de la red del sistema \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Instalación con Docker Compose}
+
+\subsection{Requisitos}
+
+\begin{table}[H]
+\centering
+\caption{Requisitos del equipo para Docker Compose.}\label{tab:requisitos}
+\small
+\begin{tabular}{@{}p{3.2cm}p{12.7cm}@{}}
+\toprule
+\textbf{Requisito} & \textbf{Detalle} \\
+\midrule
+Sistema operativo & Linux, macOS o Windows con WSL~2 \\
+Docker & Docker Engine o Docker Desktop con Compose v2 o superior (\cod{docker compose version}) \\
+Memoria & 8~GB de RAM recomendados: en reposo el sistema usa unos 2~GB repartidos en 15 contenedores, y más bajo carga \\
+Disco & Unos 6~GB libres para las imágenes y los volúmenes de las bases de datos \\
+Herramientas & \cod{git} y \cod{openssl} (para generar secretos). Para las pruebas de funcionamiento, además, \cod{python3} y \cod{curl} \\
+Puertos libres en \cod{127.0.0.1} & Cliente web 8080, Gateway 8000; bases de datos 3307, 3308, 3309, 5433, 5434, 5435 y 5436; y 3001, 3002 y 5001 (inventario, compras y notificaciones). Se pueden cambiar en el \cod{.env} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Obtener el código y configurar}
+
+\begin{consola}
+git clone https://github.com/Mat-FM/Sistemas_Gestor_Inventario.git
+cd Sistemas_Gestor_Inventario
+git checkout main        # versión estable (develop tiene lo último integrado)
+cp .env.example .env
+\end{consola}
+
+Toda la configuración va en variables de entorno (RNF14), en el archivo \cod{.env} de la raíz, que \textbf{no se sube al repositorio}. Hay que completar:
+
+\begin{enumerate}
+  \item \textbf{Contraseñas de las bases de datos}: cambiar cada \cod{*\_DB\_PASSWORD=change\_me} por una contraseña propia.
+  \item \textbf{Secretos de las aplicaciones} (obligatorios; vienen vacíos y el sistema no arranca sin ellos): \cod{JWT\_SECRET} (al menos 32 caracteres) y una \cod{APP\_KEY} distinta para el Gateway, el catálogo, los proveedores y el cliente web.
+  \item \textbf{Primer administrador} (obligatorio, porque solo un administrador crea usuarios): \cod{ADMIN\_EMAIL} y \cod{ADMIN\_PASSWORD}. La contraseña es temporal: mínimo 8 caracteres, con una letra y un número, y se cambia en el primer ingreso.
+  \item \textbf{Opcional}: puertos, el correo de las alertas (\cod{NOTIFICACIONES\_SMTP\_*}; sin ellos las alertas solo se ven en la interfaz) y el límite de peticiones del Gateway (\cod{GATEWAY\_RATE\_LIMIT\_PER\_MINUTE}, que solo se sube para las pruebas de rendimiento).
+\end{enumerate}
+
+Los secretos se generan una sola vez (en Linux o WSL; en macOS se usa \cod{sed -i ''}):
+
+\begin{consola}
+sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env
+for v in GATEWAY_APP_KEY CATALOGO_APP_KEY PROVEEDORES_APP_KEY WEB_APP_KEY; do
+  sed -i "s|^$v=.*|$v=base64:$(openssl rand -base64 32)|" .env
+done
+\end{consola}
+
+\subsection{Levantar y verificar}
+
+\begin{consola}
+docker compose up -d --build
+docker compose ps
+\end{consola}
+
+La primera vez tarda varios minutos (descarga imágenes base y construye las ocho imágenes del sistema); las siguientes arrancan en menos de un minuto. Al arrancar: (1)~las siete bases de datos se inician y esperan a estar sanas; (2)~cada servicio que lo necesita aplica sus migraciones en un contenedor propio (\cod{*-migraciones}); (3)~el del Gateway crea los cuatro roles y el primer administrador; (4)~arrancan los microservicios, el Gateway y el cliente web.
+
+Deben aparecer \textbf{15 contenedores} \cod{running} y \cod{healthy}. Los cinco de migraciones terminan (\cod{Exited (0)}). Después:
+
+\begin{table}[H]
+\centering
+\caption{Comprobaciones de que el sistema quedó arriba.}\label{tab:comprobar}
+\small
+\begin{tabular}{@{}p{5.2cm}p{10.7cm}@{}}
+\toprule
+\textbf{Dirección} & \textbf{Debe responder} \\
+\midrule
+\cod{http://127.0.0.1:8080} & La pantalla de inicio de sesión del cliente web \\
+\cod{http://127.0.0.1:8000/health} & 200: el Gateway y su base funcionan \\
+\cod{http://127.0.0.1:8000/docs} & La documentación de la API (Swagger UI) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Primer ingreso y primeros pasos}
+
+El administrador entra al cliente web con \cod{ADMIN\_EMAIL} y \cod{ADMIN\_PASSWORD}; el sistema le exige cambiar la contraseña antes de continuar (RF08). Con la API sería:
+
+\begin{consola}
+curl -s -X POST http://127.0.0.1:8000/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@su-empresa.com","contrasena":"Temporal2026"}'
+curl -s -X PUT http://127.0.0.1:8000/api/auth/contrasena -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"contrasena_actual":"Temporal2026","contrasena_nueva":"<nueva contraseña>"}'
+\end{consola}
+
+El sistema arranca vacío. Como administrador (menú «Más»), se recomienda este orden, porque cada paso usa el anterior: (1)~bodegas; (2)~categorías y subcategorías; (3)~productos (o carga por CSV/Excel en «Importación masiva», que trae plantillas); (4)~proveedores y los productos que suministran; (5)~usuarios con su rol (el operador de bodega con su bodega); (6)~stock inicial por importación o con entradas; (7)~stock mínimo por producto y configuración de las alertas.
+
+\subsection{Detener, actualizar y borrar}
+
+\begin{table}[H]
+\centering
+\caption{Operación del día a día con Docker Compose.}\label{tab:operacion}
+\small
+\begin{tabular}{@{}p{6.4cm}p{4.9cm}p{4.6cm}@{}}
+\toprule
+\textbf{Acción} & \textbf{Comando} & \textbf{Datos} \\
+\midrule
+Detener sin borrar nada & \cod{docker compose stop} & Se conservan \\
+Volver a encender & \cod{docker compose start} & Se conservan \\
+Apagar y quitar contenedores & \cod{docker compose down} & Se conservan (volúmenes) \\
+Actualizar a una versión nueva & \cod{git pull} y \cod{docker compose up -d --build} & Se conservan; las migraciones nuevas se aplican solas \\
+\textbf{Borrar todo} & \cod{docker compose down -v} & \textbf{Se pierden} las siete bases \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problemas frecuentes}
+
+\begin{table}[H]
+\centering
+\caption{Síntomas frecuentes y su solución.}\label{tab:problemas}
+\small
+\begin{tabular}{@{}p{5.4cm}p{10.5cm}@{}}
+\toprule
+\textbf{Síntoma} & \textbf{Causa y solución} \\
+\midrule
+\cod{port is already allocated} & Otro programa usa ese puerto: cambiarlo en el \cod{.env} (\cod{GATEWAY\_PORT}, \cod{WEB\_PORT}, los \cod{*\_DB\_PORT}) y repetir \cod{docker compose up -d} \\
+\cod{Falta ADMIN\_EMAIL en .env} (o \cod{JWT\_SECRET}, alguna \cod{APP\_KEY}) & Falta un valor obligatorio de la configuración \\
+\cod{api-gateway-migraciones} termina con error & Casi siempre \cod{ADMIN\_PASSWORD} no cumple la regla (8 caracteres, una letra y un número). Corregirla y repetir \cod{up -d} \\
+Un servicio queda \cod{unhealthy} o se reinicia & Revisar su registro: \cod{docker compose logs <servicio>}. Los registros son JSON, una línea por petición, con su \cod{request\_id} \\
+La construcción se detiene (visto con Docker Desktop) & Construir las imágenes de una en una y luego levantar el sistema \\
+«Demasiadas peticiones» (429) & Es el límite del Gateway (RNF19); esperar el tiempo de \cod{Retry-After} \\
+Una pantalla dice que un servicio no está disponible (503) & Ese microservicio o su base no responde: \cod{docker compose ps} y \cod{logs}. El resto del sistema sigue funcionando (RNF18) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comprobar todo el sistema (opcional)}
+
+El repositorio trae 67 pruebas de funcionamiento que levantan el sistema en un proyecto aparte (puertos desde 18100, sin tocar la instalación del usuario), lo recorren por el Gateway y el cliente web, apagan servicios para comprobar la resiliencia y lo borran al terminar:
+
+\begin{consola}
+./smoke-tests/ejecutar.sh          # unos 7 minutos; necesita Docker, Python 3 y curl
+\end{consola}
+
+Debe terminar con \cod{67 de 67 pruebas OK}. El capítulo~\ref{cap:calidad} las describe.
+
+\section{Instalación con Kubernetes}
+
+Los manifiestos están en \cod{k8s/} y se aplican con \emph{kustomize} (incluido en \cod{kubectl}). Incluyen los ocho componentes y las siete bases de datos, las migraciones como \emph{Job}, un Ingress que publica solo el cliente web y el Gateway, las \emph{NetworkPolicy} que aíslan cada base (RNF02, RNF09) y el autoescalado del Gateway y de \cod{ms-inventario} de 1 a 4 copias (RNF05).
+
+\subsection{Probar en un clúster local (kind)}
+
+Requisitos: Docker, \cod{kubectl}, \cod{kind}, \cod{curl}, \cod{lsof} y Python~3, y los puertos 18180, 18143, 18200 y 18201 libres. Desde la raíz del repositorio:
+
+\begin{consola}
+brew install kind                                 # macOS; ver el manual para Linux y Windows
+./k8s/probar-en-kind.sh                           # construye, despliega, prueba y borra el clúster (~15 min)
+./k8s/probar-en-kind.sh --conservar --sin-carga   # lo deja encendido y omite la prueba de autoescalado
+\end{consola}
+
+El script crea un clúster propio (\cod{gi-prueba}), construye las ocho imágenes de una en una, instala el controlador de Ingress y \cod{metrics-server}, crea los \emph{Secret} con valores al azar, aplica \cod{k8s/}, espera las migraciones, siembra al administrador y verifica el Ingress, las \emph{NetworkPolicy}, las pruebas de funcionamiento y el autoescalado. No toca otros clústeres ni contenedores.
+
+\subsection{Desplegar en un clúster propio}
+
+El clúster necesita: \cod{kubectl} con acceso, un controlador de Ingress compatible con \cod{ingressClassName: nginx}, \cod{metrics-server}, un complemento de red que \emph{aplique} las \emph{NetworkPolicy} (Calico, Cilium; sin él se aceptan pero no aíslan nada) y una clase de almacenamiento por defecto. Pasos:
+
+\begin{enumerate}
+  \item \textbf{Imágenes}: construir las ocho y subirlas a un registro accesible; para usar su nombre sin tocar los \emph{Deployment}, descomentar la sección \cod{images:} de \cod{k8s/base/kustomization.yaml}.
+  \item \textbf{Secretos}: crear el espacio de nombres y los \emph{Secret} (uno por base de datos, \cod{APP\_KEY} y \cod{JWT\_SECRET} del Gateway, y la \cod{APP\_KEY} del catálogo, los proveedores y el cliente web); la plantilla \cod{k8s/base/secretos.example.yaml} lista cada comando.
+  \item \textbf{Configuración}: en \cod{k8s/base/configuracion.yaml}, \cod{TRUSTED\_PROXIES} y \cod{SESSION\_SECURE\_COOKIE} (\cod{"true"} con HTTPS); en \cod{k8s/base/ingress.yaml}, los dos dominios.
+  \item \textbf{Aplicar y esperar las migraciones}:
+\end{enumerate}
+
+\begin{consola}
+kubectl apply -k k8s
+for j in api-gateway ms-catalogo ms-proveedores ms-inventario ms-reportes; do
+  kubectl -n gestor-inventario wait --for=condition=complete job/$j-migrar --timeout=300s
+done
+\end{consola}
+
+\begin{enumerate}[resume]
+  \item \textbf{Primer administrador} (una sola vez): crear el \emph{Secret} \cod{api-gateway-admin}, aplicar \cod{k8s/base/sembrar-administrador.yaml}, esperar la \emph{Job} y borrarla junto con el \emph{Secret}.
+  \item \textbf{Verificar}: \cod{kubectl -n gestor-inventario get pods} (todos \cod{Running}, las migraciones \cod{Completed}) y \cod{get ingress,hpa}.
+\end{enumerate}
+
+Para entrar sin dominio, por ejemplo para probar: \cod{kubectl -n gestor-inventario port-forward svc/web-client 8080:8000}.
+
+\begin{porrevisar}[Decisiones de despliegue que conviene conocer]
+\begin{itemize}
+  \item Los \emph{Deployment} no esperan a las \emph{Job} de migración: hasta que terminen, el servicio responde pero sus rutas con base de datos fallan.
+  \item Los dos servicios que migran al arrancar (\cod{ms-compras} y \cod{ms-notificaciones}) y las \emph{Job} de migración llevan un contenedor de inicio que espera a su base, con UID numérico porque \cod{runAsNonRoot} rechaza a \cod{busybox} (root por defecto).
+  \item Las imágenes de \cod{ms-compras} y \cod{ms-notificaciones} declaran el usuario por nombre; sus \emph{Deployment} fijan el UID (1000 y 10001). Lo ideal es corregirlo en sus Dockerfile con un \cod{USER} numérico.
+\end{itemize}
+\end{porrevisar}

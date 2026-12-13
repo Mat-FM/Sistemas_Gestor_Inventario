@@ -1,0 +1,13 @@
+\begin{table}[H]\centering\small
+\caption{CPU y memoria de los contenedores con más uso durante toda la campaña (100~\% equivale a un núcleo; sin las muestras imposibles que \cod{docker stats} da al crear o destruir un contenedor).}\label{tab:rend-recursos}
+\begin{tabular}{@{}lrrr@{}}\toprule \textbf{Contenedor} & \textbf{CPU mediana (\%)} & \textbf{CPU máx. (\%)} & \textbf{Memoria en el pico}\\\midrule
+\texttt{api-gateway} & 48,2 & 555,1 & 432,3 MiB\\
+\texttt{ms-catalogo} & 11,8 & 99,1 & 56,81 MiB\\
+\texttt{db-api-gateway} & 11,3 & 136,8 & 501,8 MiB\\
+\texttt{ms-inventario} & 9,9 & 166,0 & 117,4 MiB\\
+\texttt{db-ms-inventario} & 5,8 & 139,8 & 69,09 MiB\\
+\texttt{db-ms-catalogo} & 2,6 & 100,7 & 474,8 MiB\\
+\texttt{db-ms-proveedores} & 0,3 & 162,9 & 467,8 MiB\\
+\texttt{ms-reportes} & 0,0 & 114,0 & 229,3 MiB\\
+\texttt{ms-notificaciones} & 0,0 & 297,4 & 73,66 MiB\\
+\bottomrule\end{tabular}\end{table}

@@ -1,0 +1,23 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-notificaciones (Flask) (Tabla 11 de la Entrega 2).}\label{tab:api-ms-notificaciones}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}notificaciones} & Todos & Notificaciones del rol del usuario (RF09, RF17) & 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}notificaciones/\allowbreak{}\{id\}/\allowbreak{}leida} & Todos & Marca una notificación como leída & 404\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}preferencias/\allowbreak{}mia} & Todos & Preferencia de correo del usuario & —\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}preferencias/\allowbreak{}mia} & Todos & Guarda la preferencia de correo del usuario & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}configuracion-alertas} & ADM & Días de anticipación y hora de la revisión diaria (solo ADM) & —\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}configuracion-alertas} & ADM & Cambia la configuración y reprograma la revisión diaria (RF17, solo ADM) & 422\\
+\end{longtable}

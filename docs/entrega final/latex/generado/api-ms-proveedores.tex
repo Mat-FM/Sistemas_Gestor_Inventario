@@ -1,0 +1,26 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Rutas públicas de ms-proveedores (Laravel) (Tabla 8 de la Entrega 2).}\label{tab:api-ms-proveedores}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{Ruta pública = prefijo /api + ruta interna del servicio. Roles: ADM administrador, OPE operador de bodega, VEN vendedor, CON contador.}}\\
+\endlastfoot
+GET & \texttt{/\allowbreak{}api/\allowbreak{}proveedores} & ADM, OPE & Listar proveedores & 422\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}} & ADM, OPE & Consultar proveedor & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}proveedores} & ADM & Crear proveedor & 409, 422\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}} & ADM & Actualizar proveedor & 404, 422\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}/\allowbreak{}inactivar} & ADM & Inactivar proveedor & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}/\allowbreak{}activar} & ADM & Activar proveedor & 404\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}/\allowbreak{}productos} & ADM, OPE & Productos del proveedor & 404\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}/\allowbreak{}productos} & ADM & Asociar producto & 404, 409, 422\\
+DELETE & \texttt{/\allowbreak{}api/\allowbreak{}proveedores/\allowbreak{}\{id\}/\allowbreak{}productos/\allowbreak{}\{id\_producto\}} & ADM & Quitar asociación & 404\\
+\end{longtable}

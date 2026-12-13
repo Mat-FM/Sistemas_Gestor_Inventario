@@ -1,0 +1,54 @@
+% Figura: arquitectura general (capas, componentes y bases de datos)
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  caja/.style={draw=selva,fill=white,rounded corners=2pt,line width=0.7pt,align=center,inner sep=4pt},
+  svc/.style={caja,text width=2.28cm,minimum height=1.35cm},
+  bd/.style={cylinder,shape border rotate=90,aspect=0.25,draw=madera,fill=ambar!14,line width=0.6pt,minimum height=0.9cm,minimum width=1.7cm,align=center,font=\sffamily\scriptsize},
+  flecha/.style={-{Stealth[length=5pt]},line width=0.9pt,azulnota},
+  nodo/.style={font=\sffamily\scriptsize\itshape,color=gris}]
+
+% Cliente
+\node[caja,fill=selva!10,text width=8.2cm,minimum height=0.95cm] (web) at (0,0)
+  {\textbf{Cliente web} (Laravel + Blade + Bootstrap)\\[-1pt]{\scriptsize navegador: celular, tableta o computador}};
+
+% Gateway
+\node[caja,fill=selva!18,text width=8.6cm,minimum height=1.25cm] (gw) at (-1.3,-2.5)
+  {\textbf{API Gateway} (Laravel 13 · JWT · permisos por rol · límite de peticiones)\\[-1pt]{\scriptsize único punto de entrada \;·\; 1 a 4 copias (RNF05)}};
+\node[bd] (bdgw) at (5.4,-2.5) {MySQL\\usuarios, roles};
+
+% Servicios
+\node[svc] (cat) at (-6.7,-5.6) {\textbf{ms-catalogo}\\[-1pt]{\scriptsize Laravel 12}};
+\node[svc] (pro) at (-4.0,-5.6) {\textbf{ms-proveedores}\\[-1pt]{\scriptsize Laravel 12}};
+\node[svc,fill=selva!10] (inv) at (-1.3,-5.6) {\textbf{ms-inventario}\\[-1pt]{\scriptsize Express 5 · 1 a 4 copias}};
+\node[svc] (com) at (1.4,-5.6) {\textbf{ms-compras}\\[-1pt]{\scriptsize Express 5}};
+\node[svc] (not) at (4.1,-5.6) {\textbf{ms-notificaciones}\\[-1pt]{\scriptsize Flask 3}};
+\node[svc] (rep) at (6.8,-5.6) {\textbf{ms-reportes}\\[-1pt]{\scriptsize Flask 3}};
+
+% Bases
+\node[bd] (bcat) at (-6.7,-7.5) {MySQL};
+\node[bd] (bpro) at (-4.0,-7.5) {MySQL};
+\node[bd] (binv) at (-1.3,-7.5) {PostgreSQL};
+\node[bd] (bcom) at (1.4,-7.5) {PostgreSQL};
+\node[bd] (bnot) at (4.1,-7.5) {PostgreSQL};
+\node[bd] (brep) at (6.8,-7.5) {PostgreSQL};
+\foreach \s in {cat,pro,inv,com,not,rep} \draw[madera,line width=0.6pt] (\s.south) -- (b\s.north);
+
+% Correo
+\node[caja,dashed,fill=white,text width=2.3cm,minimum height=0.9cm] (smtp) at (5.4,-10.2) {Servidor de correo\\[-1pt]{\scriptsize externo (SMTP)}};
+\draw[-{Stealth[length=4pt]},line width=0.8pt,ambar!90!black,dashed] ([xshift=-0.05cm]not.south east) -- node[right,nodo,pos=0.88]{aviso (9)} (5.19,-9.75);
+
+% Flechas cliente -> gateway -> servicios
+\draw[flecha] ([xshift=-1.3cm]web.south) -- node[right,nodo]{HTTPS + \texttt{Authorization: Bearer}} (gw.north);
+\draw[flecha] (gw.east) -- (bdgw.west);
+\coordinate (bus) at (-1.3,-4.05);
+\draw[azulnota,line width=0.9pt] (gw.south) -- (bus);
+\draw[azulnota,line width=0.9pt] (-6.7,-4.05) -- (6.8,-4.05);
+\foreach \s in {cat,pro,inv,com,not,rep} \draw[flecha] (\s.north |- 0,-4.05) -- (\s.north);
+\node[nodo,anchor=south west] at (-6.65,-4.0) {reenvío REST sin el prefijo \texttt{/api}, con \texttt{X-User-Id}, \texttt{X-User-Rol}, \texttt{X-User-Bodega} y \texttt{X-Request-Id}};
+
+% Clúster
+\begin{scope}[on background layer]
+  \node[draw=selva!60,dashed,rounded corners=4pt,fill=crema,fit=(gw)(bdgw)(cat)(rep)(bcat)(brep),inner sep=7pt,line width=0.6pt] (cluster) {};
+\end{scope}
+\node[font=\sffamily\scriptsize\bfseries,color=selva,anchor=north west] at ([xshift=4pt,yshift=-3pt]cluster.north west) {Red interna (Compose) / clúster (Kubernetes)};
+\end{tikzpicture}

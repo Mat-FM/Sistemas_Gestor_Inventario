@@ -1,0 +1,131 @@
+\appendix
+
+\chapter{Estructura del repositorio y comandos útiles}\label{anx:repo}
+
+\section{Estructura del monorepositorio}
+
+\begin{consola}
+Sistemas_Gestor_Inventario/
+|-- api-gateway/            Laravel 13: autenticación, permisos, límite de peticiones y proxy
+|-- services/
+|   |-- ms-catalogo/        Laravel 12 (MySQL): productos y categorías
+|   |-- ms-proveedores/     Laravel 12 (MySQL): proveedores y sus productos
+|   |-- ms-inventario/      Express 5 (PostgreSQL): saldos, movimientos, lotes, traslados, conteos
+|   |-- ms-compras/         Express 5 (PostgreSQL): órdenes, recepciones, devoluciones a proveedor
+|   |-- ms-notificaciones/  Flask 3 (PostgreSQL): alertas, correo y preferencias
+|   `-- ms-reportes/        Flask 3 (PostgreSQL): reportes, indicadores e importaciones
+|-- web-client/             Laravel 13 + Blade + Bootstrap 5 (sin base de datos)
+|-- k8s/                    manifiestos kustomize, verificar.py y probar-en-kind.sh
+|-- smoke-tests/            ejecutar.sh y verificar_sistema.py (67 pruebas de funcionamiento)
+|-- performance-tests/      brayan-collazos/, luis-saraza/ y mateo-falla/ (Locust)
+|-- bitacoras-ia/           bitácoras de uso de IA por entrega
+|-- docs/                   entregas 1 y 2, manual de instalación y este documento
+|-- .github/workflows/      9 flujos de integración continua
+`-- docker-compose.yml      los 7 servicios, 7 bases de datos y el cliente web
+\end{consola}
+
+\section{Comandos de uso frecuente}
+
+\begin{consola}
+cp .env.example .env                        # y cambiar TODAS las contraseñas y secretos
+docker compose config -q                    # valida el docker-compose.yml
+docker compose up -d --build                # levanta todo (la primera vez tarda varios minutos)
+docker compose ps                           # estado y salud de los contenedores
+docker compose logs -f api-gateway          # registro (JSON) de un servicio
+docker compose down -v                      # baja todo y BORRA los datos
+
+./smoke-tests/ejecutar.sh                   # pila nueva y temporal + 67 pruebas + limpieza
+./smoke-tests/ejecutar.sh --conservar       # igual, pero deja la pila para medir
+python3 k8s/verificar.py                    # validación estática de los manifiestos
+./k8s/probar-en-kind.sh                     # clúster kind temporal + pruebas + limpieza
+\end{consola}
+
+\section{Variables de entorno principales}
+
+\begin{longtable}{@{}p{5.2cm}p{10.6cm}@{}}
+\caption{Variables del archivo \cod{.env} de la raíz (solo se versiona \cod{.env.example}).}\label{tab:variables}\\
+\toprule \textbf{Variable} & \textbf{Uso} \\ \midrule \endfirsthead
+\toprule \textbf{Variable} & \textbf{Uso} \\ \midrule \endhead
+\bottomrule \endlastfoot
+\cod{GATEWAY\_DB\_*}, \cod{CATALOGO\_DB\_*}, \cod{PROVEEDORES\_DB\_*}, \cod{INVENTARIO\_DB\_*}, \cod{COMPRAS\_DB\_*}, \cod{NOTIFICACIONES\_DB\_*}, \cod{REPORTES\_DB\_*} & Nombre, usuario, contraseña y puerto publicado (solo en \cod{127.0.0.1}) de la base de cada componente. Cada servicio solo conoce las credenciales de la suya (RNF02). \\
+\cod{JWT\_SECRET} & Clave con la que el Gateway firma los tokens. Al menos 32 caracteres; se genera con \cod{openssl rand -base64 48}. Sin ella, \cod{/health} responde 503. \\
+\cod{GATEWAY\_APP\_KEY}, \cod{CATALOGO\_APP\_KEY}, \cod{PROVEEDORES\_APP\_KEY}, \cod{WEB\_APP\_KEY} & Claves de aplicación de Laravel (\cod{base64:...}) de los cuatro componentes Laravel. \\
+\cod{ADMIN\_EMAIL}, \cod{ADMIN\_PASSWORD} & Cuenta del primer administrador que crea el \emph{seeder} del Gateway (mínimo 8 caracteres, con letra y número); el sistema obliga a cambiarla al primer ingreso. \\
+\cod{GATEWAY\_PORT}, \cod{WEB\_PORT} & Puertos del Gateway (8000) y del cliente web (8080) en el equipo. \\
+\cod{INVENTARIO\_PORT}, \cod{COMPRAS\_PORT}, \cod{NOTIFICACIONES\_PORT} & Puertos de depuración de los tres servicios que el \emph{compose} publica solo en \cod{127.0.0.1}. \\
+\end{longtable}
+
+Las direcciones de los demás servicios (\cod{MS\_CATALOGO\_URL}, \cod{MS\_INVENTARIO\_URL}…) y los tiempos y reintentos de RNF18 llegan a cada contenedor por variables de entorno definidas en el \cod{docker-compose.yml} y en los manifiestos de \cod{k8s/}; nunca están escritos en el código (RNF14).
+
+\chapter{Trazabilidad de requerimientos}\label{anx:trazabilidad}
+
+\begin{longtable}{@{}p{1.2cm}p{4.4cm}p{3.8cm}p{6.6cm}@{}}
+\caption{Requerimientos funcionales (Entrega~1) y su implementación.}\label{tab:rf}\\
+\toprule \textbf{Cód.} & \textbf{Requerimiento} & \textbf{Componente} & \textbf{Evidencia} \\ \midrule \endfirsthead
+\toprule \textbf{Cód.} & \textbf{Requerimiento} & \textbf{Componente} & \textbf{Evidencia} \\ \midrule \endhead
+\bottomrule \endlastfoot
+RF01 & Gestión de productos & \cod{ms-catalogo} & Rutas \cod{/productos} (tabla~\ref{tab:api-ms-catalogo}); grupo «catálogo» de las pruebas de funcionamiento. \\
+RF02 & Gestión de categorías & \cod{ms-catalogo} & Rutas \cod{/categorias}; baja lógica con \cod{inactivar}. \\
+RF03 & Gestión de proveedores & \cod{ms-proveedores} & Rutas \cod{/proveedores} y \cod{/proveedores/\{id\}/productos}. \\
+RF04 & Control de stock (entradas, salidas, ajustes, traslados) & \cod{ms-inventario} & Rutas \cod{/movimientos} y \cod{/traslados}; saldo por producto y bodega; traslado «en tránsito» hasta su recepción. \\
+RF05 & Gestión de bodegas & \cod{ms-inventario} & Rutas \cod{/bodegas} y \cod{/saldos}. \\
+RF06 & Órdenes de compra & \cod{ms-compras} & Rutas \cod{/ordenes-compra}; recepción total o parcial con \cod{Idempotency-Key} por línea. \\
+RF07 & Usuarios y roles & \cod{api-gateway} & Rutas \cod{/usuarios} y \cod{/roles}; cuatro roles; matriz de permisos de 66 reglas. \\
+RF08 & Autenticación & \cod{api-gateway} & \cod{/auth/login}, \cod{/auth/logout}, \cod{/auth/contrasena} y restablecimiento por el administrador; JWT de 60~minutos. \\
+RF09 & Alertas de stock & \cod{ms-inventario}, \cod{ms-notificaciones} & \cod{STOCK\_BAJO}, vencimientos y órdenes; correo \textbf{sin probar con un servidor real}. \\
+RF10 & Trazabilidad y auditoría & \cod{ms-inventario} & Kardex (\cod{/movimientos}) con usuario, fecha y tipo; el registro de cada petición lleva el \cod{X-Request-Id}. \\
+RF11 & Reportes básicos & \cod{ms-reportes} & Existencias, valorización y rotación; descarga CSV y PDF. \\
+RF12 & Búsqueda y filtrado & \cod{ms-catalogo} & Filtros \cod{nombre}, \cod{codigo}, \cod{id\_categoria} e \cod{id\_proveedor} en \cod{/productos}. \\
+RF13 & Devoluciones & \cod{ms-inventario}, \cod{ms-compras} & Movimiento \cod{DEVOLUCION\_CLIENTE} en \cod{/movimientos} y \cod{/devoluciones-proveedor}, reflejados en el stock. \\
+RF14 & Panel de indicadores & \cod{ms-reportes} & \cod{/indicadores}, con datos parciales si cae un servicio. \\
+RF15 & Panel de auditoría (kardex filtrado) & \cod{ms-inventario}, \cod{ms-reportes} & Filtros por usuario, fecha, bodega, producto y tipo; exportación; tope de 5\,000 filas. \\
+RF16 & Carga y descarga masiva & \cod{ms-reportes} & Importación de productos, proveedores y stock inicial con errores por fila; CSV y PDF. \\
+RF17 & Lotes, vencimiento y FEFO & \cod{ms-inventario}, \cod{ms-notificaciones} & Lote y vencimiento por movimiento; la salida no despacha lotes vencidos (D36); alerta con anticipación. \\
+RF18 & Conteo físico & \cod{ms-inventario} & Programar, contar y aprobar con ajuste del saldo. \\
+\end{longtable}
+
+\begin{longtable}{@{}p{1.4cm}p{3.6cm}p{11.0cm}@{}}
+\caption{Requerimientos no funcionales y su evidencia.}\label{tab:rnf}\\
+\toprule \textbf{Cód.} & \textbf{Requerimiento} & \textbf{Evidencia y salvedades} \\ \midrule \endfirsthead
+\toprule \textbf{Cód.} & \textbf{Requerimiento} & \textbf{Evidencia y salvedades} \\ \midrule \endhead
+\bottomrule \endlastfoot
+RNF01 & Microservicios & Seis servicios y un Gateway independientes que se comunican por REST (capítulo~\ref{cap:arquitectura}). \\
+RNF02 & Persistencia independiente & Una base por componente, sin claves foráneas entre servicios; el aislamiento se prueba en el grupo 2 de las pruebas de funcionamiento. \\
+RNF03 & Contenerización & Un \cod{Dockerfile} por componente; 15 contenedores permanentes en el \emph{compose}. \\
+RNF04 & Orquestación & Docker Compose y Kubernetes (kustomize). \textbf{Kubernetes: probado en kind, no en un clúster real.} \\
+RNF05 & Escalabilidad & HPA del Gateway y de \cod{ms-inventario} (1 a 4 réplicas, CPU del 70~\%); probado en kind. \textbf{El Gateway topa en unas 97 peticiones por segundo sin que suba la CPU} (sección~\ref{sec:estres}). \\
+RNF06 & Rendimiento & p95 inferior a 2~s con menos del 1~\% de errores, con 50 usuarios durante 5 minutos (capítulo~\ref{cap:rendimiento}); cumplido por un margen enorme en las tres campañas. \\
+RNF07 & Seguridad & JWT firmado, contraseñas con bcrypt, permisos por rol en el Gateway y en cada servicio (D37), revocación de sesiones, secretos fuera del repositorio. \textbf{Sin HTTPS.} \\
+RNF08 & Documentación de la API & OpenAPI en \cod{/docs} de cada servicio, con pruebas de conformidad (capítulo~\ref{cap:api}). \\
+RNF09 & API Gateway único & Solo el Gateway y el cliente web son accesibles desde fuera; \cod{NetworkPolicy} en Kubernetes; el Gateway no publica \cod{/internas/*}. \\
+RNF10 & Observabilidad & Registro JSON con \cod{X-Request-Id} en todos los servicios; \cod{/health} en cada uno. \\
+RNF11 & Pruebas de rendimiento & 15 por integrante, 45 en total (capítulo~\ref{cap:rendimiento}). \\
+RNF12 & Control de versiones & Commits convencionales, ramas por componente y \emph{pull request}; los tres integrantes tienen actividad visible. \textbf{La revisión humana cruzada quedó incompleta.} \\
+RNF13 & Mantenibilidad & Código en capas; ESLint, ruff y Pint en la integración continua. \\
+RNF14 & Portabilidad & Configuración por variables de entorno; el mismo contenedor corre en el \emph{compose} y en Kubernetes. \\
+RNF15 & Tecnologías permitidas & Laravel, Express y Flask, con MySQL y PostgreSQL. \\
+RNF16 & Uso de IA & Bitácoras de las cuatro entregas (capítulo~\ref{cap:bitacoras}) y reflexión (capítulo~\ref{cap:reflexion}). \textbf{Falta la bitácora de la Entrega~4 de Luis.} \\
+RNF17 & Idempotencia & \cod{Idempotency-Key} en movimientos, recepciones, devoluciones y traslados; probado en \cod{I05} y en las pruebas de funcionamiento. \\
+RNF18 & Resiliencia & Espera de 3~s, reintentos solo donde no se duplica y cortacircuitos; probado apagando cada servicio y cada base (grupo 14). \\
+RNF19 & Límite de peticiones & 100 por minuto por usuario y 10 inicios de sesión por minuto por IP, con \cod{429} y \cod{Retry-After}; contador compartido entre réplicas (grupo 15). \\
+RNF20 & Pruebas en integración continua & 9 flujos de GitHub Actions; cobertura entre el 90 y el 99~\% (mínimo 60~\%). \\
+RNF21 & Uso en móviles & Interfaz comprobada en el navegador a 360~px de ancho. \\
+\end{longtable}
+
+\chapter{Glosario}\label{anx:glosario}
+
+\begin{description}[leftmargin=4.2cm,style=nextline,font=\bfseries\sffamily]
+  \item[API Gateway] Puerta única de entrada del sistema; valida la identidad, aplica los permisos y reenvía cada petición al servicio que corresponde.
+  \item[Cortacircuitos] Mecanismo que, tras varios fallos seguidos de un servicio, deja de llamarlo durante un tiempo para no acumular esperas.
+  \item[Deadlock] Bloqueo mutuo entre dos transacciones de la base de datos; el motor aborta una de ellas.
+  \item[FEFO] \emph{First Expired, First Out}: se despacha primero el lote que vence antes.
+  \item[HPA] \emph{Horizontal Pod Autoscaler}: componente de Kubernetes que cambia el número de réplicas según la carga.
+  \item[Idempotencia] Propiedad de una operación que, repetida con la misma clave, produce el mismo resultado sin duplicarse.
+  \item[JWT] \emph{JSON Web Token}: credencial firmada que el cliente presenta en cada petición.
+  \item[Kardex] Historial de movimientos de inventario de un producto.
+  \item[kind] \emph{Kubernetes in Docker}: ejecuta un clúster real de Kubernetes dentro de contenedores, para probar en un solo equipo.
+  \item[Locust] Herramienta de pruebas de carga que simula usuarios con código en Python.
+  \item[Meseta de rendimiento] Punto en el que las peticiones por segundo dejan de crecer aunque lleguen más usuarios.
+  \item[p95, p99] Tiempo bajo el cual responde el 95~\% (o el 99~\%) de las peticiones.
+  \item[Saldo] Cantidad disponible de un producto en una bodega.
+\end{description}

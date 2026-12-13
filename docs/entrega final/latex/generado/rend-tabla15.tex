@@ -1,0 +1,25 @@
+{\scriptsize\setlength{\tabcolsep}{3.2pt}
+\begin{longtable}{@{}p{3.45cm}lllrrrrrrl@{}}
+\caption{Resultados de las 15 pruebas de Brayan Collazos (campaña completa, duración definida de cada prueba).}\label{tab:rend-brayan}\\
+\toprule \textbf{Prueba} & \textbf{Tip.} & \textbf{Vía} & \textbf{Pet.} & \textbf{Err.} & \textbf{Med.} & \textbf{p95} & \textbf{p99} & \textbf{Máx.} & \textbf{Pet./s} & \textbf{Resultado}\\\midrule
+\endfirsthead
+\toprule \textbf{Prueba} & \textbf{Tip.} & \textbf{Vía} & \textbf{Pet.} & \textbf{Err.} & \textbf{Med.} & \textbf{p95} & \textbf{p99} & \textbf{Máx.} & \textbf{Pet./s} & \textbf{Resultado}\\\midrule
+\endhead
+\bottomrule \multicolumn{11}{p{16.2cm}}{\emph{Tiempos en ms. Err.: peticiones con error (porcentaje). CUMPLE marca las siete consultas obligatorias de RNF06; «dentro» las pruebas de referencia que también quedan bajo 2~s y 1~\% de errores. E01 aplica una rampa de usuarios: su máximo refleja usuarios que esperan turno (sección~\ref{sec:estres}).}}\\
+\endlastfoot
+\texttt{G01} SaludDelGateway & carga & Gateway & 9 792 & 0 (0,00\,\%) & 5 & 8 & 10 & 2 569 & 32,7 & CUMPLE\\
+\texttt{G02} UsuariosYRoles & carga & Gateway & 9 759 & 0 (0,00\,\%) & 8 & 12 & 16 & 185 & 32,6 & CUMPLE\\
+\texttt{G03} ProxyACatalogo & carga & Gateway & 9 772 & 0 (0,00\,\%) & 11 & 15 & 19 & 450 & 32,6 & CUMPLE\\
+\texttt{G04} ProxyAInventario & carga & Gateway & 9 809 & 0 (0,00\,\%) & 9 & 13 & 21 & 715 & 32,8 & CUMPLE\\
+\texttt{I01} ListadoSaldos & carga & directo & 9 827 & 0 (0,00\,\%) & 2 & 5 & 6 & 18 & 32,8 & CUMPLE\\
+\texttt{I02} KardexConFiltros & carga & directo & 9 819 & 0 (0,00\,\%) & 3 & 5 & 6 & 28 & 32,7 & CUMPLE\\
+\texttt{I03} LotesFefo & carga & directo & 9 739 & 0 (0,00\,\%) & 3 & 6 & 11 & 55 & 32,5 & CUMPLE\\
+\texttt{M01} CargaMixta & carga & Gateway & 19 398 & 0 (0,00\,\%) & 23 & 50 & 96 & 3 385 & 32,4 & dentro\\
+\texttt{E01} EstresMixto & estrés & Gateway & 25 635 & 0 (0,00\,\%) & 29 & 130 & 80 000 & 142 633 & 83,6 & dentro\\
+\texttt{S01} CapacidadMixta & capac. & Gateway & 276 188 & 0 (0,00\,\%) & 28 & 150 & 770 & 2 193 & 76,7 & dentro\\
+\texttt{G05} EscrituraPorElGateway & carga & Gateway & 9 564 & 0 (0,00\,\%) & 32 & 56 & 88 & 218 & 31,9 & dentro\\
+\texttt{G06} InicioDeSesion & carga & Gateway & 945 & 0 (0,00\,\%) & 340 & 420 & 550 & 674 & 5,3 & dentro\\
+\texttt{I04} RegistrarEntradas & carga & directo & 9 722 & 0 (0,00\,\%) & 16 & 32 & 72 & 468 & 32,4 & dentro\\
+\texttt{I05} IdempotenciaReintentos & carga & directo & 28 162 & 0 (0,00\,\%) & 4 & 30 & 60 & 1 161 & 157,2 & dentro\\
+\texttt{I06} SalidasMismoSaldo & carga & directo & 13 714 & 0 (0,00\,\%) & 22 & 68 & 140 & 1 955 & 76,5 & dentro\\
+\end{longtable}}

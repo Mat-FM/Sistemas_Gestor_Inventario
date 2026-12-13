@@ -5,12 +5,14 @@
   pagina.
 - Estrés (E01): el punto de quiebre, es decir, con cuántos usuarios y a cuántas peticiones por segundo el p95 pasó de 2 s o los errores
   de 1 % de forma sostenida.
-- Capacidad (S01): la tendencia en el tiempo, comparando el principio y el final de la meseta.
+- Capacidad (S01): la tendencia en el tiempo, comparando el principio y el final de la meseta y, con más robustez, las medianas del p95
+  de cada minuto en cada mitad y los minutos con picos.
 - CPU y memoria de los contenedores, si se registraron con recursos.sh.
 """
 import csv
 import json
 import os
+import statistics
 import sys
 from datetime import datetime
 from importlib import metadata
@@ -122,6 +124,42 @@ def tasa_de_error(filas):
     return (sum(numero(f, "Failures/s") or 0 for f in filas) / rps) if rps else 0
 
 
+def lectura_por_minuto(filas):
+    """Medianas del p95 de cada minuto en cada mitad de la corrida (sin los 5 primeros minutos ni el último, parcial) y minutos con picos.
+    Comparar solo el primer y el último 10 % puede dar «se degrada» si el último tramo cae sobre un pico: esta lectura distingue una
+    subida sostenida de picos puntuales. No dice la causa: hay que contrastarla con results/recursos.csv (¿también se agitaron los
+    contenedores que la prueba no usa?) y con el crecimiento de los datos."""
+    if not filas:
+        return ""
+    t0 = numero(filas[0], "Timestamp")
+    por_minuto = {}
+    for f in filas:
+        por_minuto.setdefault(int((numero(f, "Timestamp") - t0) // 60), []).append(f)
+    serie = {m: (promedio(v, "95%"), promedio(v, "Requests/s")) for m, v in por_minuto.items()}
+    minutos = [m for m in sorted(serie) if m >= 5 and m < max(serie)]
+    if len(minutos) < 10:
+        return "Lectura por minuto: sin minutos suficientes."
+    mitad = len(minutos) // 2
+    mediana = statistics.median
+    med_a = mediana([serie[m][0] for m in minutos[:mitad]])
+    med_b = mediana([serie[m][0] for m in minutos[mitad:]])
+    picos = [m for m in minutos if serie[m][0] > 3 * med_a]
+    habitual = mediana([serie[m][1] for m in minutos])
+    ventanas = [(sum(serie[m][0] for m in range(a, a + 4)) / 4, a) for a in minutos if all(m in serie for m in range(a, a + 4))]
+    peor = max(ventanas) if ventanas else None
+    lineas = [
+        f"Lectura por minuto (minutos {minutos[0]} a {minutos[-1]}): mediana del p95 de cada minuto **{med_a:.0f} ms** en la primera mitad y "
+        f"**{med_b:.0f} ms** en la segunda; {len(picos)} de {len(minutos)} minutos superan tres veces la mediana de la primera mitad"
+        + (f" (el primero, el minuto {picos[0]})." if picos else "."),
+    ]
+    if peor:
+        lineas.append(f"Peor ventana de 4 minutos ({peor[1]} a {peor[1] + 3}): p95 de {peor[0]:.0f} ms a "
+                      f"{sum(serie[m][1] for m in range(peor[1], peor[1] + 4)) / 4:.1f} peticiones/s (lo habitual: {habitual:.1f}).")
+    lineas.append("Una subida con picos que se recupera no es lo mismo que una degradación continua: contrastarla con `results/recursos.csv` "
+                  "(contenedores que la prueba no usa) y con el crecimiento de los datos antes de atribuirla al sistema.")
+    return "\n\n".join(lineas)
+
+
 def tendencia(filas, usuarios):
     """Compara el primer y el último 10 % de la meseta (las filas con todos los usuarios ya activos)."""
     meseta = [f for f in filas if (numero(f, "User Count") or 0) >= usuarios]
@@ -135,14 +173,33 @@ def tendencia(filas, usuarios):
         return "Sin datos del inicio de la meseta."
     cambio = (p95_f - p95_i) / p95_i
     lectura = "estable" if abs(cambio) < 0.2 else ("se degrada con el tiempo" if cambio > 0 else "mejora con el tiempo")
+    por_minuto = lectura_por_minuto(filas)
     return "\n".join([
         "| Tramo | p95 medio (ms) | Peticiones/s | Errores |",
         "|---|---|---|---|",
         f"| Primer 10 % de la meseta | {p95_i:.0f} | {rps_i:.1f} | {tasa_de_error(inicio):.2%} |",
         f"| Último 10 % de la meseta | {p95_f:.0f} | {rps_f:.1f} | {tasa_de_error(final):.2%} |",
         "",
-        f"Cambio del p95: {cambio:+.0%} → **{lectura}** (se toma como estable un cambio menor del 20 %).",
+        f"Cambio del p95 entre los dos tramos: {cambio:+.0%} → **{lectura}** (se toma como estable un cambio menor del 20 %).",
+        "",
+        por_minuto,
     ])
+
+
+def muestras_de_recursos(filas):
+    """Pares (CPU %, memoria) por contenedor, sin las muestras imposibles. `docker stats` da a veces valores absurdos (hasta 36 640 %)
+    justo cuando un contenedor se crea o se destruye, porque su contador acumulado se reinicia; un contenedor no puede usar más de
+    100 % por núcleo del equipo, así que lo que lo supere se descarta."""
+    tope = 100.0 * (os.cpu_count() or 1)
+    por_contenedor = {}
+    for f in filas:
+        try:
+            cpu = float(f["cpu"].rstrip("%") or 0)
+        except ValueError:
+            continue
+        if cpu <= tope:
+            por_contenedor.setdefault(f["contenedor"], []).append((cpu, f["memoria"]))
+    return por_contenedor
 
 
 def recursos():
@@ -151,9 +208,7 @@ def recursos():
     filas = leer_csv(RESULTADOS / "recursos.csv")
     if not filas:
         return ["No se registraron (correr `./recursos.sh` en otra terminal durante las pruebas)."]
-    por_contenedor = {}
-    for f in filas:
-        por_contenedor.setdefault(f["contenedor"], []).append((float(f["cpu"].rstrip("%") or 0), f["memoria"]))
+    por_contenedor = muestras_de_recursos(filas)
     lineas = ["| Contenedor | CPU mediana (%) | CPU máx. (%) | Memoria en el pico |", "|---|---|---|---|"]
     resumen = []
     for nombre, muestras in por_contenedor.items():

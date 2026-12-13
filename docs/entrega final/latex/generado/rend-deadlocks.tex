@@ -1,0 +1,7 @@
+\begin{table}[H]\centering\small
+\caption{Lo que muestra el registro del Gateway durante las tres pruebas de cada fase (G02, M01 y E01).}\label{tab:rend-deadlocks}
+\begin{tabular}{@{}p{8.2cm}rr@{}}\toprule \textbf{Indicador del registro} & \textbf{Antes} & \textbf{Después}\\\midrule
+Respuestas \texttt{500} (\texttt{ERROR\_INTERNO}) & 28 & 0\\
+Errores \texttt{1213 Deadlock} que llegaron a la petición & 28 & 0\\
+Avisos \texttt{deadlock\_reintentado} (el reintento los resolvió) & 0 & 29\\
+\bottomrule\end{tabular}\end{table}

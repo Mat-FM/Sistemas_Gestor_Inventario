@@ -61,6 +61,85 @@ clúster local.
 Pruebas de funcionamiento: `./smoke-tests/ejecutar.sh` levanta todo con Docker Compose en un proyecto aparte, corre las 67 pruebas de
 [`smoke-tests/`](smoke-tests) y lo borra.
 
+## Documentación técnica
+
+El documento completo de la entrega final (arquitectura, manual de instalación, API, pruebas, bitácoras y reflexión sobre el uso de la
+IA) es [`Entrega4_Documentacion_Final.pdf`](docs/entrega%20final/Entrega4_Documentacion_Final.pdf), con sus fuentes LaTeX en
+[`docs/entrega final/latex/`](docs/entrega%20final/latex) (se compila con `herramientas/compilar.sh`). Aquí va el resumen.
+
+### Arquitectura final
+
+Las flechas entre servicios son las nueve llamadas de la Tabla 2 de la Entrega 2 (continuas: con espera, un fallo da `503`;
+punteadas: avisos, un fallo solo se anota en el registro).
+
+```mermaid
+flowchart LR
+    U([Navegador]) --> W[web-client<br/>Laravel + Blade]
+    W -->|REST + JWT| G[API Gateway<br/>Laravel · MySQL]
+    G --> C[ms-catalogo<br/>Laravel · MySQL]
+    G --> P[ms-proveedores<br/>Laravel · MySQL]
+    G --> I[ms-inventario<br/>Express · PostgreSQL]
+    G --> O[ms-compras<br/>Express · PostgreSQL]
+    G --> N[ms-notificaciones<br/>Flask · PostgreSQL]
+    G --> R[ms-reportes<br/>Flask · PostgreSQL]
+    I -->|1| C
+    O -->|2| I
+    C -->|8| P
+    R -->|6, 7| C & P & I & O
+    I -.->|3 aviso| N
+    O -.->|4 aviso| N
+    N -->|5| I
+    N -.->|9 SMTP| M([Correo])
+```
+
+- **Flujo de una petición.** El cliente web habla solo con el Gateway (`/api/...`, `Authorization: Bearer <JWT>`). El Gateway valida el
+  token (sin estado, 60 min), relee al usuario de su base en cada petición (el rol y la bodega salen de la base, no del token), aplica
+  los permisos por rol (66 reglas) y el límite de peticiones (100 por minuto y usuario; 10 inicios de sesión por minuto y IP), quita el
+  prefijo `/api` y reenvía por REST añadiendo `X-User-Id`, `X-User-Rol`, `X-User-Bodega` y `X-Request-Id`. Solo el Gateway y el cliente
+  web son accesibles desde fuera de la red interna (RNF09).
+- **Datos.** Cada componente es dueño exclusivo de su base (RNF02): no hay claves foráneas entre servicios, solo se guarda el
+  identificador del dato ajeno y se valida llamando a su servicio dueño.
+- **Defensa en profundidad.** Los seis servicios repiten la matriz de roles del Gateway (no confían solo en él).
+- **Resiliencia (RNF18).** Espera máxima de 3 s por llamada, reintentos solo donde no se duplica, cortacircuitos tras 5 fallos seguidos
+  (30 s sin llamar). Un servicio o una base de datos caídos dan `503 SERVICIO_NO_DISPONIBLE`, nunca un `500`.
+- **Idempotencia (RNF17).** Movimientos, recepciones, devoluciones y traslados llevan `Idempotency-Key`; repetirla devuelve la
+  respuesta original.
+- **Escalado (RNF05).** En Kubernetes, el Gateway y `ms-inventario` pasan de 1 a 4 réplicas con la CPU por encima del 70 %.
+
+### API
+
+78 operaciones públicas bajo `/api` (12 propias del Gateway y 66 reenviadas). La especificación OpenAPI 3.0.3 de cada componente está
+en su `openapi.yaml` y se publica en su ruta `/docs` (la del Gateway, en `http://127.0.0.1:8000/docs`).
+
+| Prefijo público | Atiende | Operaciones |
+| --- | --- | --- |
+| `/api/auth`, `/api/usuarios`, `/api/roles` | API Gateway | 12 |
+| `/api/productos`, `/api/categorias` | `ms-catalogo` | 11 |
+| `/api/proveedores` | `ms-proveedores` | 9 |
+| `/api/bodegas`, `/api/saldos`, `/api/umbrales`, `/api/movimientos`, `/api/lotes`, `/api/traslados`, `/api/conteos` | `ms-inventario` | 23 |
+| `/api/ordenes-compra`, `/api/devoluciones-proveedor` | `ms-compras` | 9 |
+| `/api/notificaciones`, `/api/preferencias`, `/api/configuracion-alertas` | `ms-notificaciones` | 6 |
+| `/api/reportes`, `/api/indicadores`, `/api/importaciones` | `ms-reportes` | 8 |
+
+Convenciones comunes: errores `{"error": {"codigo", "mensaje", "detalles"}}` (`PETICION_MAL_FORMADA` 400, `NO_AUTENTICADO` 401,
+`SIN_PERMISO` 403, `NO_EXISTE` 404, `CONFLICTO` 409, `DATOS_NO_VALIDOS` 422, `DEMASIADAS_PETICIONES` 429, `SERVICIO_NO_DISPONIBLE` 503);
+listados `{"datos": [...], "meta": {"pagina", "por_pagina", "total"}}` con `?pagina=1&por_pagina=20` (máximo 100); fechas ISO 8601.
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"correo":"admin@example.com","contrasena":"<la de su .env>"}'     # devuelve el token JWT
+curl -s 'http://127.0.0.1:8000/api/saldos?id_bodega=1' -H "Authorization: Bearer $TOKEN"
+```
+
+### Calidad y rendimiento
+
+- Pruebas automáticas en cada pull request (9 flujos de GitHub Actions), con cobertura del 90 al 99 % por componente (mínimo del 60 %,
+  RNF20) y 67 pruebas de funcionamiento sobre la pila real (`./smoke-tests/ejecutar.sh`).
+- 15 pruebas de rendimiento por integrante en `performance-tests/` (carga, estrés y capacidad con Locust). Las consultas cumplen RNF06
+  (p95 menor de 2 s con 50 usuarios) con un margen enorme; el sistema topa en unas 97 peticiones por segundo (unos 170 usuarios):
+  los usuarios de más esperan turno, sin errores y sin saturar ningún contenedor. Subir los topes de Apache y MySQL en un experimento
+  reduce la espera máxima de 136 a 6 s pero no el ritmo sostenido; la causa del techo no está identificada (ver el documento final).
+
 ## Convenciones
 
 - Ramas: `main` (versión estable), `develop` (integración) y una rama por componente, con su nombre y sin sufijos: `api-gateway`,

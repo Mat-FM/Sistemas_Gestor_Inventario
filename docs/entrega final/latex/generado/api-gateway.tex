@@ -1,0 +1,29 @@
+\begin{longtable}{@{}p{1.35cm}p{5.35cm}p{1.75cm}p{5.2cm}p{2.2cm}@{}}
+\caption{Operaciones que atiende el propio API Gateway (Tabla 6 de la Entrega 2).}\label{tab:api-gateway}\\
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Método} & \textbf{Ruta pública} & \textbf{Roles} & \textbf{Qué hace} & \textbf{Errores}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\footnotesize\emph{continúa en la página siguiente}}\\
+\endfoot
+\bottomrule
+\multicolumn{5}{p{16.4cm}}{\footnotesize\emph{ADM: administrador. «Autenticado»: cualquier usuario con sesión. Los códigos 401 y 500 pueden darse en toda ruta y no se repiten.}}\\
+\endlastfoot
+POST & \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}login} & Público & Iniciar sesión & 403, 422, 429, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}logout} & Autenticado & Cerrar sesión & 429, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}me} & Autenticado & Usuario autenticado & 403, 429, 503\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}auth/\allowbreak{}contrasena} & Autenticado & Cambiar la contraseña propia & 422, 429, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}usuarios} & ADM & Listar usuarios & 403, 422, 429, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}usuarios} & ADM & Crear un usuario & 403, 404, 409, 422, 429, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}usuarios/\allowbreak{}\{id\}} & ADM & Obtener un usuario & 403, 404, 429, 503\\
+PUT & \texttt{/\allowbreak{}api/\allowbreak{}usuarios/\allowbreak{}\{id\}} & ADM & Editar un usuario & 403, 404, 409, 422, 429, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}usuarios/\allowbreak{}\{id\}/\allowbreak{}inactivar} & ADM & Inactivar un usuario & 403, 404, 409, 429, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}usuarios/\allowbreak{}\{id\}/\allowbreak{}activar} & ADM & Activar un usuario & 403, 404, 429, 503\\
+POST & \texttt{/\allowbreak{}api/\allowbreak{}usuarios/\allowbreak{}\{id\}/\allowbreak{}restablecer-contrasena} & ADM & Restablecer la contraseña de un usuario & 403, 404, 422, 429, 503\\
+GET & \texttt{/\allowbreak{}api/\allowbreak{}roles} & ADM & Listar los roles & 403, 429, 503\\
+\end{longtable}
