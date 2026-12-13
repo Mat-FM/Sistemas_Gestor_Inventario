@@ -134,12 +134,13 @@ class UsuarioBase(HttpUser):
             # Cada usuario simulado es una persona distinta: importa para /preferencias/mia.
             self.cabeceras = {**ADMIN_DIRECTO, "X-User-Id": str(next(_ids_usuario))}
 
-    def pedir(self, metodo, ruta, nombre, esperados=(200,), **opciones):
+    def pedir(self, metodo, ruta, nombre, esperados=(200,), servicio=None, **opciones):
         """Petición medida. `nombre` agrupa las rutas con identificador ({id}) en una sola fila de resultados.
-        Un estado fuera de `esperados` cuenta como error."""
+        Un estado fuera de `esperados` cuenta como error. `servicio` lo usa la mezcla (mixto.py), que habla con dos servicios:
+        en modo directo la petición va a ese servicio; en modo gateway todas van al Gateway."""
         cabeceras = {**self.cabeceras, "X-Request-Id": nuevo_request_id(self.__class__.__name__), **opciones.pop("headers", {})}
         with self.client.request(
-            metodo, f"{self.prefijo}{ruta}", name=nombre, headers=cabeceras, catch_response=True, **opciones
+            metodo, url_publica(servicio, ruta) if servicio and MODO == "directo" else f"{self.prefijo}{ruta}", name=nombre, headers=cabeceras, catch_response=True, **opciones
         ) as respuesta:
             if respuesta.status_code not in esperados:
                 respuesta.failure(f"{respuesta.status_code}: {respuesta.text[:200]}")

@@ -1,4 +1,4 @@
-"""Pruebas N01 a N06: ms-notificaciones (Flask + PostgreSQL). Los escenarios están en escenarios.py."""
+"""Pruebas N01 a N05: ms-notificaciones (Flask + PostgreSQL). Los escenarios están en escenarios.py."""
 import itertools
 import random
 
@@ -121,23 +121,3 @@ class AvisosDuplicados(UsuarioNotificaciones):
             {"tipo": "STOCK_BAJO", "mensaje": f"Stock bajo del producto {id_producto}.", "id_producto": id_producto},
             nombre="POST /internas/notificaciones (repetido)",
         )
-
-
-class PicoMixto(UsuarioNotificaciones):
-    """N06: llegada brusca de usuarios (todos abren la aplicación al empezar el turno) con el uso típico."""
-
-    @task(5)
-    def listar(self):
-        self.pedir("GET", "/notificaciones", "GET /notificaciones")
-
-    @task(2)
-    def sin_leer(self):
-        self.pedir("GET", "/notificaciones?leida=false", "GET /notificaciones?leida=false")
-
-    @task(1)
-    def preferencia(self):
-        self.pedir("GET", "/preferencias/mia", "GET /preferencias/mia")
-
-    @task(1)
-    def aviso(self):
-        self.aviso_interno({"tipo": "ORDEN_RECIBIDA", "mensaje": "La orden OC-PERF se recibió completa."})
