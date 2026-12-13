@@ -121,7 +121,14 @@ if [ "$CARGA" = 1 ]; then
   paso "6. Autoescalado (RNF05): carga desde dentro del clúster durante 4 minutos"
   for i in 1 2 3 4 5 6; do
     $KN run "carga-gw-$i" --image=busybox:1.36 --restart=Never --labels="app.kubernetes.io/name=web-client,prueba=carga" --command -- sh -c 'f=$(( $(date +%s)+240 )); while [ $(date +%s) -lt $f ]; do wget -q -O /dev/null http://api-gateway:8000/health; done' >/dev/null
-    $KN run "carga-inv-$i" --image=busybox:1.36 --restart=Never --labels="app.kubernetes.io/name=api-gateway,prueba=carga" --command -- sh -c 'f=$(( $(date +%s)+240 )); while [ $(date +%s) -lt $f ]; do wget -q -O /dev/null --header "X-User-Id: 1" --header "X-User-Rol: ADMINISTRADOR" "http://ms-inventario:3000/saldos?por_pagina=100"; done' >/dev/null
+    # La carga de ms-inventario sale desde el Pod de ms-reportes, que la NetworkPolicy ya deja pasar. No se usan Pods con la etiqueta
+    # del Gateway: su HPA los contaría como copias suyas sin CPU pedida ("missing request for cpu") y dejaría de escalar.
+    $KN exec deploy/ms-reportes -- python -c 'import time, urllib.request as u
+f = time.time() + 240
+r = u.Request("http://ms-inventario:3000/saldos?por_pagina=100", headers={"X-User-Id": "1", "X-User-Rol": "ADMINISTRADOR"})
+while time.time() < f:
+    try: u.urlopen(r, timeout=5).read()
+    except Exception: pass' >/dev/null 2>&1 &
   done
   maximo_gw=1; maximo_inv=1
   for _ in $(seq 1 10); do
