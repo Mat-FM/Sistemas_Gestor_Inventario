@@ -1,8 +1,6 @@
 \chapter{Reflexión final sobre el uso de la IA}\label{cap:reflexion}
 
-\begin{porrevisar}[Borrador para que lo revisen los tres integrantes]
-Esta reflexión se apoya en las bitácoras del capítulo~\ref{cap:bitacoras} y en episodios reales del repositorio, pero la redactó la herramienta de IA a pedido de Brayan Collazos. Debe leerse como un borrador: cada integrante debe corregirla con sus palabras y añadir lo que su experiencia dice distinto.
-\end{porrevisar}
+Este capítulo sintetiza la experiencia del equipo con la inteligencia artificial a partir de las bitácoras del capítulo~\ref{cap:bitacoras} y de episodios documentados en el repositorio. Su redacción contó con apoyo de IA (Claude Code), como el resto del documento, y ese uso se registra en la bitácora de la Entrega~4.
 
 \section{Qué papel tuvo la IA en cada fase}
 
@@ -66,7 +64,7 @@ Hubo además errores de la propia herramienta sobre el proyecto, que muestran qu
   \item La IA afirmó que el cliente web «no tenía \cod{/health}»: tenía \cod{/up}, que usaban su Dockerfile y los manifiestos. Se corrigió al verificarlo.
   \item Al preparar este documento, el archivo de contexto del proyecto decía que solo \cod{ms-inventario} repetía la defensa de roles dentro del servicio; el código y los README mostraron que los seis servicios lo hacían desde el 21 de noviembre. Se corrigió en el texto.
   \item Un guion de rendimiento heredado (\cod{recursos.sh}) tenía \cod{«\$PROYECTO»} con comillas angulares, que el \emph{shell} de macOS lee como parte del nombre de la variable.
-  \item Y hubo decisiones que la IA tomó sin consultar y que el equipo tenía prohibidas por regla: Locust como herramienta de carga (el README raíz decía k6), Bootstrap, Bootstrap Icons y las fuentes del rediseño. Las personas pueden vetarlas; quedaron registradas.
+  \item Y hubo decisiones que la herramienta tomó sin consulta previa, contrarias a la regla del equipo de consultar antes de añadir herramientas: Locust como herramienta de carga (el README raíz decía k6), Bootstrap, Bootstrap Icons y las fuentes del rediseño. Quedaron registradas en la documentación del proyecto.
 \end{itemize}
 
 \section{Qué prácticas funcionaron}
@@ -91,14 +89,15 @@ Hubo además errores de la propia herramienta sobre el proyecto, que muestran qu
   \item \textbf{La documentación del proyecto es parte del sistema.} Tanto el archivo de contexto como los README deben actualizarse con el código, o la IA (y las personas) razonan con información vieja.
 \end{itemize}
 
-\section{Lo que haríamos distinto}
+\section{Lecciones aprendidas}
 
 \begin{itemize}
-  \item Probar desde el primer día contra los servicios reales y no solo contra simuladores, y correr desde el principio un \emph{docker-compose} completo.
-  \item Fijar al inicio las reglas de uso de la IA (consultar antes de herramientas nuevas, no confirmar \emph{commits} sin pedirlo) en lugar de descubrirlas tras un exceso.
-  \item Registrar la bitácora al día, no al final: las filas escritas semanas después pierden el detalle de lo que la IA hizo mal.
-  \item Programar la revisión humana cruzada de los \emph{pull request} como una tarea con fecha, no como una cortesía.
+  \item La prueba contra los servicios reales y no solo contra simuladores, con un \emph{docker-compose} completo desde el inicio, habría adelantado el hallazgo de los defectos de integración.
+  \item Fijar al comienzo las reglas de uso de la IA (consultar antes de añadir herramientas, no confirmar \emph{commits} sin pedirlo) evita descubrirlas tras un exceso.
+  \item La bitácora registrada al día conserva el detalle de lo que la IA hizo mal; las filas escritas semanas después lo pierden.
+  \item La revisión humana cruzada de los \emph{pull request} requiere una fecha y un responsable; sin ellos queda como una cortesía y no como un control.
 \end{itemize}
+
 
 \section{Cierre}
 

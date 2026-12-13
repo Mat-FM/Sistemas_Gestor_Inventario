@@ -90,8 +90,8 @@ Con la base caída, cinco servicios daban 500 & Se distinguieron los fallos de c
 
 \subsection{Alcance y límites de las pruebas}
 
-La suite escribe datos de prueba (con un sufijo único por corrida) y no sirve sobre una pila ya usada, porque la contraseña inicial del administrador ya se cambió; para eso existe \cod{ejecutar.sh}. \textbf{No} prueban el envío real de correo (SMTP): la alerta se crea y el envío se verifica con un doble en las pruebas unitarias. La prueba en Kubernetes (\cod{--k8s}) corrió en kind el 19 de noviembre con 53 pruebas; las 67 actuales se verificaron sobre Docker Compose.
+La suite escribe datos de prueba (con un sufijo único por corrida) y no sirve sobre una pila ya usada, porque la contraseña inicial del administrador ya se cambió; para eso existe \cod{ejecutar.sh}. El envío real de correo (SMTP) queda fuera de su alcance: la alerta se crea y el envío se verifica con un doble en las pruebas unitarias. La prueba en Kubernetes (\cod{--k8s}) corrió en kind el 19 de noviembre con 53 pruebas; las 67 actuales se verificaron sobre Docker Compose.
 
 \section{Revisión del código}
 
-Todo cambio entra por \emph{pull request}. Las suites y el análisis de código corren en la integración continua, y los cambios que tocaron código de otros integrantes (por ejemplo, la incorporación de ESLint y \cod{ruff}, o las correcciones de resiliencia) se explicaron en el propio \emph{pull request}. La reseña humana de otro integrante (RNF12) está pendiente en varios de los PR fusionados con la CI en verde: se registra como limitación en el capítulo~\ref{cap:conclusiones}.
+Todo cambio entra por \emph{pull request}. Las suites y el análisis de código corren en la integración continua, y los cambios que tocaron código de otros integrantes (por ejemplo, la incorporación de ESLint y \cod{ruff}, o las correcciones de resiliencia) se explicaron en el propio \emph{pull request}. La reseña humana de otro integrante (RNF12) se aplicó de forma parcial: varios PR se fusionaron con la CI en verde, y así se consigna entre las limitaciones del capítulo~\ref{cap:conclusiones}.

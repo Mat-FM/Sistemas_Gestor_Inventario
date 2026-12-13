@@ -231,7 +231,7 @@ escribir("bit-e3-brayan.tex", longtabla(e3_brayan, "tab:bit-e3-brayan", "Entrega
 escribir("bit-e3-luis.tex", longtabla(e3_luis, "tab:bit-e3-luis", "Entrega 3: interacciones de Luis Alejandro Saraza Marín (herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e3-mateo.tex", longtabla(e3_mateo, "tab:bit-e3-mateo", "Entrega 3: interacciones de Mateo Falla Muñoz (herramienta: Claude Code).", con_integrante=False, con_herr=False))
 escribir("bit-e4-mateo.tex", longtabla(e4_mateo, "tab:bit-e4-mateo", "Entrega 4: interacciones de Mateo Falla Muñoz (herramienta: Claude Code).", con_integrante=False, con_herr=False))
-escribir("bit-e4-brayan.tex", longtabla(e4_brayan, "tab:bit-e4-brayan", "Entrega 4: interacciones de Brayan David Collazos Escobedo (herramienta: Claude Code). El nivel de intervención es una propuesta.", con_integrante=False, con_herr=False))
+escribir("bit-e4-brayan.tex", longtabla(e4_brayan, "tab:bit-e4-brayan", "Entrega 4: interacciones de Brayan David Collazos Escobedo (herramienta: Claude Code). El nivel de intervención se asignó a partir del historial de trabajo.", con_integrante=False, con_herr=False))
 
 # --------------------------------------------------------------------------- resumen cuantitativo
 conjuntos = {

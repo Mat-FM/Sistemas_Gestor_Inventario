@@ -1,4 +1,4 @@
-\chapter{Conclusiones y trabajo pendiente}\label{cap:conclusiones}
+\chapter{Conclusiones y limitaciones}\label{cap:conclusiones}
 
 \section{Qué se logró}
 
@@ -7,7 +7,7 @@
   \item \textbf{Los 18 requerimientos funcionales y los 21 no funcionales} de la Entrega~1 tienen una implementación y una evidencia (anexo~\ref{anx:trazabilidad}), con las salvedades de la sección~\ref{sec:pendiente}.
   \item \textbf{Calidad medida.} 4\,883 pruebas automáticas con una cobertura de entre el 90 y el 99~\% en cada componente (el mínimo de RNF20 es el 60~\%), 67 pruebas de funcionamiento sobre la pila real y 45 pruebas de rendimiento, con 0 errores en las consultas obligatorias.
   \item \textbf{Defectos encontrados y corregidos al medir}, no solo al programar: un \emph{deadlock} del contador del Gateway que daba errores 500, un catálogo grande que tumbaba los reportes, un servicio que moría si su base se reiniciaba y un \emph{docker-compose} que no arrancaba.
-  \item \textbf{Un límite conocido y medido, aunque no explicado del todo.} La meseta de unas 94 a 97 peticiones por segundo a unos 170 usuarios se reprodujo en tres equipos distintos. Se sabe quién espera (los usuarios de más, en la cola de Apache) y qué no la explica: subir los topes de Apache y MySQL no sube el ritmo (sección~\ref{sec:limites}). Qué recurso la fija sigue sin identificar.
+  \item \textbf{Un techo de capacidad medido.} La meseta de unas 94 a 97 peticiones por segundo con unos 170 usuarios se reprodujo en tres equipos distintos. Los usuarios que exceden ese punto esperan turno en la cola de Apache, y elevar los topes de Apache y MySQL no aumenta el ritmo (sección~\ref{sec:limites}); el recurso que lo fija no quedó determinado.
 \end{enumerate}
 
 \section{Lo que se aprendió}
@@ -19,29 +19,29 @@
   \item \textbf{Un buen contrato ahorra discusiones.} Implementar tres componentes por separado (uno por integrante) fue posible porque la Entrega~2 definió las rutas, los permisos y los errores al detalle.
 \end{itemize}
 
-\section{Pendiente y limitaciones conocidas}\label{sec:pendiente}
+\Needspace*{9\baselineskip}
+\section{Limitaciones y trabajo futuro}\label{sec:pendiente}
 
-\begin{longtable}{@{}p{4.1cm}p{9.0cm}p{2.9cm}@{}}
-\caption{Pendiente y limitaciones, ordenadas por importancia.}\label{tab:pendiente}\\
-\toprule \textbf{Tema} & \textbf{Estado y qué falta} & \textbf{Decide} \\ \midrule \endfirsthead
-\toprule \textbf{Tema} & \textbf{Estado y qué falta} & \textbf{Decide} \\ \midrule \endhead
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}p{11.6cm}@{}}
+\caption{Limitaciones del proyecto y líneas de trabajo futuro.}\label{tab:limitaciones}\\
+\toprule \textbf{Aspecto} & \textbf{Situación} \\ \midrule \endfirsthead
+\toprule \textbf{Aspecto} & \textbf{Situación} \\ \midrule \endhead
 \bottomrule \endlastfoot
-Revisión humana cruzada (RNF12) & Los \emph{pull request} se fusionaron con la integración continua en verde, pero varios no los revisó otro integrante. Falta que Mateo y Luis revisen, aunque sea a posteriori, los cambios que tocan su código (ruff y ESLint, el reintento del Gateway, las correcciones de \cod{ms-compras}). & El equipo \\
-Meseta de rendimiento del Gateway & El Gateway sostiene unas 95 a 97 peticiones por segundo y los usuarios de más esperan turno; ningún contenedor se satura, así que el autoescalado por CPU no se activaría. Subir Apache a 300 procesos y MySQL a 600 conexiones (experimento) reduce la espera máxima de 136 a 6~s pero no sube el ritmo, por lo que falta identificar el cuello de botella: medir esperas de bloqueo en la base del Gateway, perfilar una petición completa y repetir el estrés con el límite de peticiones desactivado. Subir los topes, además, es una decisión de despliegue (memoria, conexiones por réplica) que no se tomó. & El equipo \\
-Kubernetes en un clúster real & Los manifiestos se probaron en kind (19/11: 53 pruebas, autoescalado, políticas de red y persistencia en orden). La repetición del 12/12 no concluyó porque el equipo estaba saturado. No se desplegó en un clúster con \emph{ingress} real, certificados ni HTTPS. El proyecto \cod{ingress-nginx} fue archivado en marzo de 2026, así que habría que elegir otro controlador. El README de \cod{k8s/} aún dice «53 pruebas» y el guion ya tiene 67. & El equipo \\
-Correo electrónico real (RF09) & Las alertas se envían por correo con SMTP configurable, pero nunca se probó contra un servidor real; para eso haría falta un servidor de correo de prueba (herramienta nueva, por consultar). & El equipo \\
-HTTPS & El Gateway y el cliente web hablan HTTP dentro del clúster y se espera que un \emph{ingress} termine TLS; no hay certificados. & El equipo \\
-Alertas solo para el administrador & Todas las alertas (stock bajo, vencimientos, órdenes recibidas) se envían al rol administrador; no hay suscripción por rol. & El equipo \\
-Observaciones de \cod{ms-compras} y \cod{ms-notificaciones} & Aviso de vencimiento deduplicado por producto y no por lote; un aviso \cod{ORDEN\_RECIBIDA} por cada recepción parcial; texto fijo «entre las dos bodegas»; STARTTLS oportunista; y librerías por confirmar (\cod{swagger-ui-express}, \cod{js-yaml}, \cod{psycopg-pool}). & Luis \\
-Un campo oculto en el cambio de contraseña & Chrome sugiere añadir un campo de usuario oculto al formulario de \cod{/contrasena} (accesibilidad de los gestores de contraseñas). No es un error de funcionamiento. & Brayan \\
-Herramientas elegidas sin consultar & Locust (README raíz decía k6), Bootstrap, Bootstrap Icons y las fuentes del rediseño del cliente web. Pueden vetarse. & El equipo \\
-Dos corridas de rendimiento con duración reducida & Las pruebas de Luis duraron entre 25 y 100~s, no los 5 minutos de RNF06. Repetirlas con la duración completa las deja comparables. & Luis \\
+Revisión cruzada (RNF12) & Los \emph{pull request} se fusionaron con la integración continua en verde; varios no fueron reseñados por otro integrante. Los cambios que tocan código de Mateo y de Luis (\cod{ruff} y ESLint, el reintento del Gateway, las correcciones de \cod{ms-compras}) quedan sujetos a su revisión posterior. \\
+Capacidad del Gateway & Sostiene unas 95 a 97 peticiones por segundo; ningún contenedor se satura, por lo que el autoescalado por CPU no se activa. Elevar Apache a 300 procesos y MySQL a 600 conexiones (experimento) redujo la espera máxima de 136 a 6~s sin aumentar el ritmo. Determinar el cuello de botella (esperas de bloqueo en la base del Gateway, perfil de una petición completa, estrés sin límite de peticiones) es una línea de trabajo futuro. \\
+Kubernetes en un clúster real & Los manifiestos se verificaron en kind (19/11: 53 pruebas, autoescalado, políticas de red y persistencia). No se desplegaron en un clúster multinodo con \emph{ingress} real, certificados ni HTTPS. \\
+Correo electrónico real (RF09) & Las alertas se envían por SMTP configurable, pero no se verificó el envío contra un servidor real. \\
+HTTPS (RNF07) & El Gateway y el cliente web hablan HTTP dentro del clúster; se prevé que un \emph{ingress} termine TLS, para lo cual no se configuraron certificados. \\
+Alertas por rol & Todas las alertas (stock bajo, vencimientos, órdenes recibidas) se envían al rol administrador; no hay suscripción por rol. \\
+Observaciones de \cod{ms-compras} y \cod{ms-notificaciones} & Aviso de vencimiento deduplicado por producto y no por lote; un aviso \cod{ORDEN\_RECIBIDA} por cada recepción parcial; texto fijo «entre las dos bodegas»; STARTTLS oportunista; librerías sin consulta formal (\cod{swagger-ui-express}, \cod{js-yaml}, \cod{psycopg-pool}). \\
+Duración de las pruebas de Luis Saraza & Sus pruebas de rendimiento duraron entre 25 y 100~s, no los 5 minutos de RNF06; sus resultados son indicativos. \\
 \end{longtable}
+
 
 \section{Cumplimiento por requerimiento}
 
 El anexo~\ref{anx:trazabilidad} lista cada requerimiento con el componente que lo implementa y la evidencia que lo respalda. Los únicos que no están plenamente verificados son: RF09 (correo real), RNF04 (clúster real), RNF05 (autoescalado probado en kind, pero el Gateway no escala por la meseta de la sección~\ref{sec:estres}), RNF07 (HTTPS) y RNF12 (revisión humana).
 
-\section{Palabras finales}
+\section{Cierre}
 
 El proyecto entrega lo que el enunciado pedía y deja por escrito, con la evidencia, hasta dónde llega y qué no se comprobó. Esa honestidad es parte del resultado: un sistema de inventario cuyas cifras no pueden defenderse no sirve, y una documentación que afirma más de lo que se midió, tampoco.

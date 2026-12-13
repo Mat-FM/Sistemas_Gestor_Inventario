@@ -1,6 +1,6 @@
 \chapter{Manual de instalación}\label{cap:instalacion}
 
-Este manual explica cómo poner en marcha el sistema completo de dos formas: con \textbf{Docker Compose} (en un solo equipo, para desarrollo, pruebas y demostraciones; es la forma recomendada para empezar) y con \textbf{Kubernetes} (el despliegue orquestado, RNF04), primero en un clúster local de prueba (kind) y luego en un clúster propio. La versión completa y vigente está en \cod{docs/manual-de-instalacion.md}.
+Este manual explica cómo poner en marcha el sistema completo de dos formas: con \textbf{Docker Compose} (en un solo equipo, para desarrollo, pruebas y demostraciones; es la forma más sencilla de iniciar) y con \textbf{Kubernetes} (el despliegue orquestado, RNF04), primero en un clúster local de prueba (kind) y luego en un clúster propio. La versión completa y vigente está en \cod{docs/manual-de-instalacion.md}.
 
 \begin{nota}[Qué se verificó]
 Los pasos de Docker Compose se ejecutaron sobre una copia limpia del repositorio: el sistema arrancó con sus 15 contenedores sanos, el primer administrador entró, cambió su contraseña y las consultas por el Gateway respondieron. Los manifiestos de Kubernetes se desplegaron en un clúster kind con \cod{k8s/probar-en-kind.sh}.
@@ -40,7 +40,7 @@ ms-reportes & Flask & PostgreSQL & Solo dentro de la red del sistema \\
 \midrule
 Sistema operativo & Linux, macOS o Windows con WSL~2 \\
 Docker & Docker Engine o Docker Desktop con Compose v2 o superior (\cod{docker compose version}) \\
-Memoria & 8~GB de RAM recomendados: en reposo el sistema usa unos 2~GB repartidos en 15 contenedores, y más bajo carga \\
+Memoria & 8~GB de RAM como mínimo: en reposo el sistema usa unos 2~GB repartidos en 15 contenedores, y más bajo carga \\
 Disco & Unos 6~GB libres para las imágenes y los volúmenes de las bases de datos \\
 Herramientas & \cod{git} y \cod{openssl} (para generar secretos). Para las pruebas de funcionamiento, además, \cod{python3} y \cod{curl} \\
 Puertos libres en \cod{127.0.0.1} & Cliente web 8080, Gateway 8000; bases de datos 3307, 3308, 3309, 5433, 5434, 5435 y 5436; y 3001, 3002 y 5001 (inventario, compras y notificaciones). Se pueden cambiar en el \cod{.env} \\
@@ -206,10 +206,10 @@ done
 
 Para entrar sin dominio, por ejemplo para probar: \cod{kubectl -n gestor-inventario port-forward svc/web-client 8080:8000}.
 
-\begin{porrevisar}[Decisiones de despliegue que conviene conocer]
+\begin{nota}[Consideraciones de despliegue]
 \begin{itemize}
   \item Los \emph{Deployment} no esperan a las \emph{Job} de migración: hasta que terminen, el servicio responde pero sus rutas con base de datos fallan.
   \item Los dos servicios que migran al arrancar (\cod{ms-compras} y \cod{ms-notificaciones}) y las \emph{Job} de migración llevan un contenedor de inicio que espera a su base, con UID numérico porque \cod{runAsNonRoot} rechaza a \cod{busybox} (root por defecto).
-  \item Las imágenes de \cod{ms-compras} y \cod{ms-notificaciones} declaran el usuario por nombre; sus \emph{Deployment} fijan el UID (1000 y 10001). Lo ideal es corregirlo en sus Dockerfile con un \cod{USER} numérico.
+  \item Las imágenes de \cod{ms-compras} y \cod{ms-notificaciones} declaran el usuario por nombre; por eso sus \emph{Deployment} fijan el UID (1000 y 10001).
 \end{itemize}
-\end{porrevisar}
+\end{nota}
