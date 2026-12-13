@@ -15,7 +15,7 @@
 > Las consultas responden en menos de 2 s en el 95 % de los casos (percentil 95) y con menos de 1 % de errores, con
 > 50 usuarios simulados al mismo tiempo durante 5 minutos.
 
-Las nueve pruebas de **consulta** por operación verifican RNF06 con exactamente esa carga. Las demás se comparan con el mismo umbral, pero
+Las ocho pruebas de **consulta** por operación verifican RNF06 con exactamente esa carga. Las demás se comparan con el mismo umbral, pero
 son **de referencia**. Cada usuario simulado espera entre 1 y 2 s entre operaciones, como una persona usando la interfaz: por eso el número de
 usuarios **no** es el de peticiones por segundo (el informe da los dos).
 
@@ -64,9 +64,11 @@ Son 18 de 21 en GET (~86 %) y 3 en POST (~14 %). Las escrituras de la mezcla **n
 prueba (los reportes lo recorren entero) y, en S01, una degradación con el tiempo sería del sistema y no de tener más datos.
 
 - **E01 (estrés)**: `resumen.py` busca en el historial segundo a segundo el primer momento en que el p95 pasa de 2 s o los errores de 1 % y
-  siguen así 5 s seguidos, y anota **con cuántos usuarios y a cuántas peticiones por segundo** ocurrió.
+  siguen así 5 s seguidos (sin contar los primeros 10 s, cuando la ventana de percentiles de Locust aún arrastra la primera petición en
+  frío), y anota **con cuántos usuarios y a cuántas peticiones por segundo** ocurrió. Busca también la **meseta de rendimiento**: el momento
+  en que las peticiones por segundo dejan de crecer aunque lleguen más usuarios (mismo criterio que las pruebas de Brayan).
 - **S01 (capacidad)**: la guía pide una carga **cercana al máximo estable, no al quiebre**. Corra E01 primero y ajuste
-  `PERF_CAPACIDAD_USUARIOS` a ~70 % de los usuarios del quiebre (por defecto 60). `resumen.py` compara el p95, las peticiones por segundo y
+  `PERF_CAPACIDAD_USUARIOS` a ~70 % de los usuarios del quiebre o, si no se quiebra, de la meseta (por defecto 60). `resumen.py` compara el p95, las peticiones por segundo y
   los errores del primer y el último 10 % de la meseta.
 
 ## Orden y datos
@@ -83,25 +85,36 @@ prueba (los reportes lo recorren entero) y, en S01, una degradación con el tiem
 - **Las pruebas escriben en las bases de datos** (productos, proveedores, movimientos e importaciones). Córralas en un entorno de pruebas,
   no sobre los datos de la demo.
 
-## Lo que mostraron (preliminar, 2 min por prueba)
+## Lo que mostraron (corrida final, 12/12/2026)
 
-Detalle en [RESULTADOS.md](RESULTADOS.md): pila nueva, los usuarios reales de cada escenario y 2 minutos por prueba.
+Detalle en [RESULTADOS.md](RESULTADOS.md): pila nueva, duración completa (2 h 10 min) y ms-reportes ya optimizado.
 
-- **Las nueve consultas cumplen RNF06** con 50 usuarios: p95 entre 25 y 49 ms y 0 % de errores (un solo error en R02 entre 3 684 peticiones).
-  R02 (rotación e indicadores), que en el borrador no cumplía (p95 de 2,3 s), ahora da 49 ms: el borrador midió sobre un catálogo ya
-  agrandado por las altas y antes de que ms-reportes atendiera con hilos.
-- **La mezcla** se mantiene en p95 de 93 a 130 ms en carga (M01), estrés (E01) y capacidad (S01), sin errores.
-- **Estrés (E01): no se quebró** en 2 min, que alcanzan para llegar a 238 usuarios y 98,6 peticiones/s. Pero la cola se alarga: el
-  percentil 99 llega a 10 s y el máximo a 50 s, porque con tantos usuarios algunas peticiones esperan turno. La corrida completa (5 min, hasta
-  300 usuarios) debe confirmar dónde se quiebra.
-- **Capacidad (S01)**: estable en 2 min con 60 usuarios (p95 de 132 a 126 ms). La tendencia real exige los 60 minutos.
-- **CPU**: el que más usa es ms-catalogo (hasta 153 %), seguido del Gateway (131 %) y ms-reportes (115 %); la memoria no pasa de 500 MB
-  por contenedor.
-- **Hallazgo: ms-reportes no escala con el tamaño del catálogo.** Una primera corrida se hizo por error sobre una pila con ~15 000
-  productos (los de la K04 de una comprobación anterior). Ahí R01 a R05 dieron entre 68 % y 100 % de errores: cada reporte recorría ~150
-  páginas de ms-catalogo, las llamadas pasaban de 3 s, el cortacircuitos de ms-reportes se abría (89 veces) y respondía 503. ms-catalogo, en
-  cambio, seguía respondiendo cada página en 23 ms (p95). Es el candidato para la comparación antes/después de una optimización (Entrega 4):
-  por ejemplo, guardar unos segundos la lista de productos en ms-reportes o pedir las páginas en paralelo.
+- **Las 15 pruebas quedan dentro del umbral, sin un solo error en 444 783 peticiones.** Las ocho consultas obligatorias cumplen RNF06 con
+  un p95 de entre 28 y 50 ms.
+- **Estrés (E01): no se quebró** con 300 usuarios, pero el rendimiento se estanca a los 172 usuarios y ~97 peticiones/s (meseta). Desde ahí
+  las peticiones esperan turno: el p99 llega a 76 s. El contenedor con más CPU es el Gateway.
+- **Capacidad (S01)**: 60 min con 120 usuarios (70 % de la meseta) sin errores. El p95 sube de 65 a 153 ms porque la propia prueba
+  acumula ~167 000 movimientos en ms-inventario (el kardex y los indicadores los leen); el listado de productos no cambia.
+
+## Optimización: antes y después (Entrega 4)
+
+La primera corrida mostró que **ms-reportes no escalaba con el tamaño del catálogo**: con ~15 000 productos, cada reporte recorría ~150
+páginas de ms-catalogo, una tras otra; las llamadas pasaban de 3 s, se abría el cortacircuitos y R01 a R03 respondían 503 en el 66 % al
+99,7 % de los casos. La optimización (rama `ms-reportes`) pide las páginas de 8 en 8 y guarda la lista de productos 30 s
+(`CATALOGO_CACHE_SEGUNDOS`) para los reportes y el panel.
+
+`comparacion.py` repite R01, R02 y R03 sobre el mismo catálogo grande cambiando solo la imagen de ms-reportes, y escribe
+[COMPARACION.md](COMPARACION.md):
+
+```bash
+# en el mismo docker run de «Ejecutar», cambiando ejecutar.py por:
+python comparacion.py antes     # con la versión anterior de ms-reportes (llena el catálogo hasta 15 000 productos)
+python comparacion.py despues   # después de reconstruir ms-reportes con la optimización
+python comparacion.py informe   # escribe COMPARACION.md
+```
+
+Resultado: los errores pasan del 66–99,7 % al 0 % en las tres, el p95 queda en 28 a 890 ms y las peticiones por segundo suben entre 34 %
+y 86 %.
 
 ## Ejecutar
 
@@ -131,7 +144,8 @@ docker run --rm --network gi-prueba_default -v "$PWD":/mnt/locust -w /mnt/locust
 - Comprobación rápida (10 usuarios, 30 s por prueba; no vale como resultado): agregar `--rapido` al final.
 - Preliminar: `ejecutar.py --duracion=2m` (los mismos usuarios, cada prueba dura 2 min).
 - Solo algunas: `ejecutar.py R01 K03`. Medir cada servicio aislado: `-e PERF_MODO=directo` (sin `PERF_USUARIOS`).
-- Otros datos: `PERF_ID_BODEGA`, `PERF_ID_BODEGA_2`, `PERF_CAPACIDAD_USUARIOS`.
+- Otros datos: `PERF_ID_BODEGA`, `PERF_ID_BODEGA_2`, `PERF_CAPACIDAD_USUARIOS` (la corrida final usó 120, el ~70 % de la meseta de E01;
+  pasarlo también a `resumen.py`).
 
 Las 15 con su duración completa tardan unas **2 h 10 min** (S01 sola, 60 min). Cada una deja en `results/` (no se versiona) sus CSV, el
 historial y un informe HTML de Locust; al final `resumen.py` escribe [RESULTADOS.md](RESULTADOS.md) con la tabla frente a RNF06, los
