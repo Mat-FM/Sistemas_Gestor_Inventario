@@ -69,7 +69,7 @@ Son 17 de 20 en GET (85 %) y 3 en POST (15 %). El stock de preparación (1 000 0
   que esperan turno sin completar peticiones (no dejan muestras), también anota la **meseta de rendimiento**: el momento en que las
   peticiones por segundo dejan de crecer aunque sigan entrando usuarios.
 - **S01 (capacidad)**: la guía pide una carga **cercana al máximo estable, no al quiebre**: ~70 % de los usuarios de la meseta de E01. En la
-  medición local E01 se estancó en ~172 usuarios, y el 70 % es **120** (el valor por defecto; se cambia con `PERF_CAPACIDAD_USUARIOS`). `resumen.py` compara el p95, las peticiones por segundo y
+  medición de diciembre E01 se estancó en ~168 usuarios (en la anterior, ~172), y el 70 % es **120** (el valor por defecto; se cambia con `PERF_CAPACIDAD_USUARIOS`). `resumen.py` compara el p95, las peticiones por segundo y
   los errores del primer y el último 10 % de la meseta.
 
 ## Orden y datos
@@ -83,45 +83,58 @@ Son 17 de 20 en GET (85 %) y 3 en POST (15 %). El stock de preparación (1 000 0
   lote, un mínimo alto para que haya productos bajo el umbral y 200 movimientos de historia.
 - **Las pruebas escriben en las bases de datos** (movimientos, saldos). Córralas en un entorno de pruebas, no sobre los datos de la demo.
 
-## Lo que mostraron (preliminar)
+## Lo que mostraron
 
-Detalle en [RESULTADOS.md](RESULTADOS.md): pila nueva con el código de `develop` y los límites del Gateway subidos; **las siete consultas con
-su duración completa (5 min, 50 usuarios)**, el estrés E01 (5 min, hasta 300 usuarios) y la capacidad S01 (60 min, 120 usuarios) también
-completos, y las otras seis con los usuarios de su escenario y un tope de 2 min (la tabla de parámetros dice la duración real de cada una).
+Campaña completa del 12 al 13 de diciembre de 2026 sobre una pila Docker Compose nueva con el código de `develop` (`eef0236`), con las 15
+pruebas en su duración definida: **451 845 peticiones y 0 errores**. Detalle en [RESULTADOS.md](RESULTADOS.md) y, para el antes y el después
+del arreglo del Gateway, en [COMPARACION.md](COMPARACION.md). El documento final de la entrega los explica en el capítulo 6
+(`docs/entrega final/`).
 
-- **Las siete consultas cumplen RNF06**: p95 entre 5 y 16 ms y entre 0 % y 0,09 % de errores con 50 usuarios, por el Gateway (G01 a G04) y
-  directo a ms-inventario (I01 a I03, 0 % de errores).
-- **Defecto hallado en el Gateway: un *deadlock* de MySQL se vuelve un 500.** Los 23 errores de la corrida (de 122 800
-  peticiones, en G02, G03, G04 y M01) son el mismo: `SQLSTATE[40001] 1213 Deadlock found` en `insert ignore into cache … :timer`, y el
-  registro del Gateway tiene exactamente 23 respuestas 500 en ese rato. El límite de peticiones guarda su contador en la tabla `cache` de
-  MySQL (`CACHE_STORE=database`, para que las réplicas lo compartan: RNF05); cuando arranca una prueba o se renueva la ventana de un minuto,
-  varias peticiones intentan crear a la vez la misma clave y MySQL aborta una. El Gateway responde `500 ERROR_INTERNO` a una petición válida. Estaba dentro de RNF06 (< 1 %), pero crece con la concurrencia y con las réplicas.
-  **Corregido después de esta corrida (PR #33)**: `DatabaseStoreConReintento` reintenta el contador ante un *deadlock*. La tabla de
-  `RESULTADOS.md` es de antes del arreglo; con él, G02, G03, G04, M01 y E01 (2 min, 50 usuarios y estrés hasta unos 240) dieron 0 errores en
-  23 568 peticiones y 0 respuestas 500, con 36 *deadlocks* reales resueltos todos en el primer reintento.
-- **Mezcla, carga (M01, 2 min)**: p95 de 17 ms y 0,13 % de errores (los *deadlocks* de arriba).
-- **Estrés (E01, completo)**: por el criterio de la guía **no se quebró**: 26 421 peticiones, 0 errores, p95 de 15 ms con 300 usuarios. Pero
-  **las peticiones por segundo se estancan en ~97 desde los ~172 usuarios** aunque sigan entrando hasta 300: los 128 de más esperan turno sin
-  completar peticiones (por eso no aparecen en el p95), y las que al fin terminan tardaron hasta 77 y 151 s. Esa es la **meseta de
-  rendimiento** que anota `resumen.py`. Causa: un Gateway atiende como máximo ~150 usuarios a la vez. Apache (`mpm_prefork`) llega a sus
-  150 procesos (`MaxRequestWorkers`, el registro dice `AH00161: server reached MaxRequestWorkers`) y MySQL tiene `max_connections` = 151: al
-  subir el tope de Apache a 256 en una copia, MySQL rechazó las conexiones (`1040 Too many connections`) y el 40 % de las peticiones falló.
-  No se debe a la cuenta única de las pruebas, ni al `KeepAlive` (150 s con 300 usuarios: 74 peticiones/s de base, 72 con `KeepAlive Off` y 80 con 30 cuentas, sin mejora apreciable), ni
-  al generador de carga (Locust usaba el 6 % de la CPU en una prueba corta). Consecuencia para RNF05: el autoescalado por CPU (> 70 %) no avisaría, porque el Gateway se
-  satura por procesos y conexiones y no por CPU; hay que dimensionar Apache y MySQL juntos o escalar por conexiones. **No se corrigió**: las
-  pruebas miden, y cambiar esos topes es una decisión de despliegue.
-- **Capacidad (S01, completa)**: 120 usuarios, 60 min, **257 512 peticiones y 0 errores**; p95 de 540 ms y p99 de 890 ms en todo el tramo
-  (la petición más lenta, 12,8 s, al arrancar); **estable**: el p95 bajó de 704 a 350 ms (de 949 ms en los primeros 10 min a 362 ms en los últimos) y las peticiones por segundo de 70,5 a 74,1 entre el
-  primer y el último 10 % de la meseta, sin degradación con el tiempo. El Gateway usó una mediana de 155 % de CPU (un núcleo y medio) y es
-  el que más consume; la memoria no pasó de 600 MB por contenedor.
-- **Las escrituras y la idempotencia** (G05, I04 e I05): 0 % de errores y p95 de 8 a 19 ms. En I05, ningún reintento con la misma clave
-  duplicó un movimiento (0 errores en 19 343 peticiones). **La contención** (I06, 30 usuarios sobre la misma fila de saldo): 0 % de errores y p95 de 9 ms.
-- **Inicio de sesión** (G06): 200 ms de p95 con 10 usuarios, que es lo que cuesta verificar la
-  contraseña (hash lento a propósito) y firmar el JWT.
-- **CPU**: el Gateway es el que más usa (hasta 151 %), seguido de ms-catalogo (53 %) y ms-inventario (40 %); la memoria no pasa de 500 MB
-  por contenedor (las bases de datos).
-- **El equipo se suspendió** en dos pruebas de una primera pasada (I01 e I06 mostraban 16,9 y 13,8 peticiones/s con las mismas peticiones
-  que las demás): se repitieron con `caffeinate` y el equipo despierto. Si corre las pruebas en un portátil, evite que se duerma.
+- **Las siete consultas cumplen RNF06 con un margen de más de cien veces**: p95 de 5 a 15 ms con 50 usuarios (límite: 2 000 ms) y 0 % de
+  errores, por el Gateway (G01 a G04) y directo a `ms-inventario` (I01 a I03).
+- **Escrituras, idempotencia y contención**: G05 (p95 56 ms), I04 (32 ms), I05 (30 ms; ningún reintento con la misma clave duplicó un
+  movimiento en 28 162 peticiones) e I06 (68 ms con 30 usuarios sobre el mismo saldo), todas con 0 % de errores. El inicio de sesión (G06)
+  tiene un p95 de 420 ms, lo que cuesta verificar la contraseña (hash lento a propósito) y firmar el JWT.
+- **Mezcla (M01)**: 19 398 peticiones, p95 de 50 ms, 0 errores.
+- **Estrés (E01, 300 usuarios, 5 min)**: 25 635 peticiones, 0 errores y p95 de 130 ms, así que por el criterio de la guía no se quebró. Pero
+  **las peticiones por segundo se estancan en unas 96 desde los 168 usuarios** (a los 78 s) y la petición más lenta tardó 143 s: los usuarios de
+  más no fallan, esperan turno, y por eso no aparecen en el p95. En una corrida anterior Apache (`mpm_prefork`, 150 procesos) anunció
+  `AH00161: server reached MaxRequestWorkers` y MySQL tiene `max_connections` = 151. Consecuencia para RNF05: el Gateway no satura la CPU,
+  así que el autoescalado por CPU (> 70 %) no avisaría.
+- **Capacidad (S01, 120 usuarios = 70 % de la meseta, 60 min)**: 276 188 peticiones, 0 errores, p95 de 150 ms y p99 de 770 ms en todo el
+  tramo. **No es estable de punta a punta**: la mediana del p95 por minuto pasó de 67 ms en la primera mitad a 195 ms en la segunda, con 14
+  de 54 minutos por encima de tres veces la mediana inicial y una peor ventana (minutos 44 a 47: p95 de 755 ms a 67 peticiones/s frente a 78
+  habituales). Pudo ser el crecimiento de los datos que escriben las propias pruebas o una perturbación del equipo (en esa ventana subió al triple
+  la CPU de contenedores que la prueba no usa); la corrida no permite distinguirlas.
+- **CPU y memoria**: el Gateway es el contenedor más usado (mediana del 48 % de un núcleo, picos de 555 %) y ninguno pasa de 510 MiB. Se
+  descartan las muestras de `docker stats` por encima del 100 % por núcleo del equipo, que da al crear o destruir un contenedor.
+
+### Antes y después del arreglo del *deadlock* del Gateway (`comparacion.py`)
+
+El Gateway guardaba el contador del límite de peticiones en la tabla `cache` de MySQL (`CACHE_STORE=database`, para que las réplicas lo
+compartan: RNF05). Cuando varias peticiones intentaban crear a la vez la misma clave, MySQL abortaba una (`SQLSTATE[40001] 1213 Deadlock
+found` en `insert ignore into cache … :timer`) y el Gateway respondía `500 ERROR_INTERNO` a una petición válida. El PR #33 añadió
+`DatabaseStoreConReintento`, que reintenta la escritura hasta 4 veces. `python comparacion.py antes|despues|limites|informe` repite G02, M01
+y E01 sobre la misma pila con la imagen del Gateway de antes (`9d21960`) y de después (`eef0236`), cuenta las respuestas 500 en el registro
+del Gateway y escribe `COMPARACION.md`.
+
+| | Antes | Después |
+|---|---|---|
+| Respuestas `500` (G02 + M01 + E01) | 28 (15 en M01, 13 en E01) | 0 |
+| `1213 Deadlock found` que llegaron a la petición | 28 | 0 |
+| *Deadlocks* reintentados y resueltos (`deadlock_reintentado`) | 0 | 29 |
+
+Lo que se puede afirmar es la diferencia grande (de 28 respuestas 500 a ninguna). **No** se puede afirmar nada sobre la latencia: el p95 de
+«después» es mayor (por ejemplo E01: 490 a 710 ms), pero la misma versión midió 130 ms en la campaña de las 15 pruebas, así que es variación entre corridas
+(cada fase mide sobre una base de datos más grande y en un momento distinto del equipo), no un costo del arreglo.
+
+### Experimento: ¿fijan Apache y MySQL el techo? (no aplicado al repositorio)
+
+Se repitió E01 en un contenedor temporal con Apache a 300 procesos y MySQL con `max_connections=600`. La espera máxima bajó de 136 a 6 s
+(p99 de 88 a 4,4 s) y se completaron 14 % más peticiones sin errores de conexión, pero **el ritmo sostenido no subió** (95,4 frente a
+93,2 peticiones/s) y la latencia de cada petición empeoró (mediana de 50 a 680 ms, p95 de 710 a 2 800 ms), porque ahora todos se atienden a la
+vez. Ningún contenedor se satura (Gateway del 138 al 174 % de CPU). La hipótesis de que esos topes fijaban el techo queda **descartada**; qué
+recurso lo fija **sigue sin identificar**. No se cambió ningún límite en el repositorio ni en `k8s/`.
 
 ## Modos
 
