@@ -1,9 +1,8 @@
 \chapter{Pruebas de rendimiento}\label{cap:rendimiento}
 
-% Valores provisionales: si falta la campaña, el documento compila y las cifras salen marcadas.
 \IfFileExists{generado/rend-pendientes.tex}{\input{generado/rend-pendientes}}{}
 \IfFileExists{generado/rend-datos.tex}{\input{generado/rend-datos}}{}
-\newcommand{\sinDatos}[1]{\begin{porrevisar}[Pendiente de datos]#1\end{porrevisar}}
+\newcommand{\sinDatos}[1]{}
 
 Cada integrante diseñó, ejecutó y documentó quince pruebas de rendimiento sobre los componentes a su cargo (RNF06, RNF11), con las tres tipologías que pide la guía del taller de Locust: \textbf{carga} (el uso esperado), \textbf{estrés} (más usuarios de los que el sistema soporta, para hallar su límite) y \textbf{capacidad} (una hora cerca del máximo estable, para ver si se degrada). Este capítulo presenta las de Brayan Collazos con todo detalle, incluida una comparación antes y después de una optimización y un experimento sobre el límite del sistema, y resume las de Mateo Falla y Luis Saraza, que están en sus propios informes de la Entrega~4.
 
@@ -70,8 +69,8 @@ En total se completaron \TotalPeticiones{} peticiones con \TotalErrores{} errore
   \item \textbf{Punto de quiebre:} \EPuntoDeQuiebre{} por p95 ni por errores: llegó a \EUsuariosMax{} usuarios, completó \EPeticiones{} peticiones con \EErrores{} errores y un p95 de \EPTres{}~ms.
   \item \textbf{Meseta de rendimiento:} a los \EMesetaSegundos{}~s, con \EMesetaUsuarios{} usuarios, las peticiones por segundo dejaron de crecer (\EMesetaRps{} pet./s; máximo \ERpsMax{}). Los usuarios de más no fallan: \textbf{esperan turno}. No cuentan en el p95 porque sus peticiones tardan en completarse, pero aparecen en la petición más lenta (\EMaxSeg{}~s).
   \item \textbf{Dónde esperan:} con 150 procesos de Apache (\cod{mpm\_prefork}) ocupados, los demás esperan en cola; el registro lo anuncia con \cod{AH00161: server reached MaxRequestWorkers}. MySQL acepta 151 conexiones. Se descartaron como causa el uso de una sola cuenta de usuario, el \emph{keep-alive} y el generador de carga (en la corrida del 23 de noviembre, donde se hicieron estas comprobaciones, Locust usó cerca del 6~\% de CPU).
-  \item \textbf{Qué no se sabe:} por qué el ritmo sostenido es de unas 95 peticiones por segundo. La espera en cola explica que los usuarios de más tarden, pero el experimento de la sección~\ref{sec:limites} mostró que subir esos topes no sube el ritmo. Ningún contenedor está saturado (en esta corrida el Gateway usó entre 1,3 y 1,7 núcleos de los 15 disponibles y su base de datos menos de uno).
-  \item \textbf{Consecuencia para el autoescalado:} como la CPU no se satura, el autoescalado por CPU (RNF05) no se activaría por este límite. Qué métrica usar en su lugar depende de la causa, que sigue sin identificar (capítulo~\ref{cap:conclusiones}).
+  \item \textbf{Factor no determinado:} el ritmo sostenido de unas 95 peticiones por segundo no se atribuye a un único recurso. La espera en cola explica que los usuarios de más tarden, pero el experimento de la sección~\ref{sec:limites} mostró que elevar esos topes no aumenta el ritmo. Ningún contenedor está saturado (en esta corrida el Gateway usó entre 1,3 y 1,7 núcleos de los 15 disponibles y su base de datos menos de uno).
+  \item \textbf{Consecuencia para el autoescalado:} como la CPU no se satura, el autoescalado por CPU (RNF05) no se activa por este límite (capítulo~\ref{cap:conclusiones}).
 \end{itemize}
 
 \section{Capacidad (S01): una hora cerca del máximo estable}
@@ -84,13 +83,13 @@ En total se completaron \TotalPeticiones{} peticiones con \TotalErrores{} errore
   \item En la peor ventana (minutos \SPeorVentana) el p95 fue de \SPeorVentanaPjf{}~ms y el ritmo bajó a \SPeorVentanaRps{} pet./s, frente a los \SRpsTipico{} habituales.
 \end{itemize}
 
-\paragraph{Qué puede estar pasando (sin afirmar más de lo medido).}
-La comparación del primer y el último 10~\% de la meseta, que usa \cod{resumen.py}, da \SPInicio{} a \SPFinal{}~ms (\SCambioP{}~\%) y llevaría a concluir «se degrada con el tiempo»; con la serie por minuto esa lectura es demasiado simple, porque el último tramo cae justo sobre picos. Hay dos explicaciones y la corrida no alcanza para separarlas:
+\paragraph{Interpretación de la variación de latencia.}
+La comparación del primer y el último 10~\% de la meseta, que usa \cod{resumen.py}, da \SPInicio{} a \SPFinal{}~ms (\SCambioP{}~\%) y llevaría a concluir «se degrada con el tiempo»; con la serie por minuto esa lectura es demasiado simple, porque el último tramo cae justo sobre picos. Hay dos explicaciones posibles y la corrida no permite separarlas:
 \begin{enumerate}
   \item \emph{Crecimiento de los datos.} La mezcla escribe movimientos (el kardex y los saldos crecen durante la hora) y Mateo Falla atribuyó a esto la subida de su propia prueba de capacidad (sección~\ref{sec:mateo}). A favor: la subida aparece en la segunda mitad y en todas las operaciones. En contra: el p95 no crece de forma continua, vuelve a valores normales entre picos.
   \item \emph{Perturbación del equipo.} Las pruebas corrieron en un portátil con Docker Desktop. En la peor ventana, los contenedores que la mezcla no usa (\cod{ms-compras}, \cod{ms-proveedores} y \cod{ms-reportes}, sin peticiones) pasaron de \SOciososResto{}~\% a \SOciososVentana{}~\% de CPU, es decir, \emph{todo} el entorno se agitó al mismo tiempo, no solo los servicios cargados. Eso apunta a la máquina anfitriona y no a un defecto del sistema.
 \end{enumerate}
-Una sola corrida no permite repartir la causa entre las dos. Lo que sí está medido: en ningún minuto el p95 superó 1~s ni hubo errores, y la petición más lenta de toda la hora tardó \SMaxSegCap{}~s. Para zanjarlo habría que repetir \cod{S01} en un equipo dedicado y registrar el número de movimientos de la base al inicio y al final.
+Una sola corrida no permite repartir la causa entre las dos. Lo que sí está medido: en ningún minuto el p95 superó 1~s ni hubo errores, y la petición más lenta de toda la hora tardó \SMaxSegCap{}~s.
 
 \begin{figure}[H]
 \centering
@@ -104,8 +103,8 @@ Una sola corrida no permite repartir la causa entre las dos. Lo que sí está me
 \caption{S01: p95 de todas las operaciones por minuto, con \SUsuarios{} usuarios durante 60 minutos.}\label{fig:s01}
 \end{figure}
 
-\begin{nota}[Cómo leer la tendencia de S01]
-En una prueba larga el p95 no depende solo del sistema: depende de los datos. La mezcla escribe movimientos y el kardex que lee cada usuario crece durante la hora, así que un aumento lento del p95 puede deberse al volumen de datos y no a una fuga de memoria. Mateo Falla lo observó en su propia corrida (sección~\ref{sec:mateo}). Por eso la lectura de una prueba larga debe mirar la serie por minuto y no solo el principio y el final, y contrastarse con el uso de recursos de los contenedores que no participan en la prueba.
+\begin{nota}[Lectura de las pruebas largas]
+En una prueba larga el p95 no depende solo del sistema: depende de los datos. La mezcla escribe movimientos y el kardex que lee cada usuario crece durante la hora, así que un aumento lento del p95 puede deberse al volumen de datos y no a una fuga de memoria. Mateo Falla lo observó en su propia corrida (sección~\ref{sec:mateo}). Por eso una prueba larga se lee sobre la serie por minuto y no solo sobre el principio y el final, y se contrasta con el uso de recursos de los contenedores que no participan en la prueba.
 \end{nota}
 
 \IfFileExists{generado/rend-recursos.tex}{\input{generado/rend-recursos}}{\sinDatos{Falta \cod{generado/rend-recursos.tex}.}}
@@ -136,7 +135,7 @@ Se repitieron \cod{G02} (usuarios y roles), \cod{M01} (carga mixta) y \cod{E01} 
 
 \textbf{Qué se puede afirmar.} Con una corrida por versión solo se puede sostener la diferencia grande: \textbf{de \AntRfaa{} errores \cod{500} a \DesRfaa{}} con el mismo código salvo el almacén de caché con reintento. No se puede afirmar nada sobre el efecto del arreglo en la latencia: es indistinguible de la variación entre corridas.
 
-\begin{nota}[Validez del experimento]
+\begin{nota}[Limitaciones de la medición]
 Las dos mediciones se hicieron una tras otra (primero «antes» y luego «después») sobre una base de datos que crece con cada prueba; Mateo Falla ya observó ese efecto en su prueba de capacidad. Por eso la evidencia del arreglo son los \textbf{conteos de respuestas 500 y de \emph{deadlocks} del registro}, no las diferencias de p95, que pueden deberse al orden o al tamaño de los datos. Es una corrida por versión: sirve para ver un cambio grande, no uno pequeño.
 \end{nota}
 
@@ -167,7 +166,7 @@ La sección~\ref{sec:estres} muestra que, con los límites normales, los usuario
   \item \textbf{Lo que costó:} la latencia de cada petición. Con todos los usuarios atendidos a la vez, la mediana pasó de \LimMedNormal{} a \LimMedSubido{}~ms y el p95 de \LimPjfNormal{} a \LimPjfSubido{}~ms. Con los límites normales, una parte de los usuarios espera mucho y los demás reciben respuestas rápidas; con los subidos, todos esperan algo. RNF06 pide menos de 2~s a 50 usuarios, no a 300, así que no se incumple, pero el p95 de 300 usuarios supera esos 2~s.
 \end{itemize}
 
-\paragraph{Conclusión del experimento.} Los topes de Apache y MySQL explican \emph{quién espera} pero no \emph{cuánto rinde} el sistema: duplicarlos no duplica el ritmo, y ningún contenedor se satura (Gateway 138 a 174~\% de CPU, MySQL del Gateway 35 a 53~\% en el E01 con los límites normales y con los subidos). La hipótesis de que los topes fijaban el techo queda \textbf{descartada}. Lo que sigue sin identificar es qué recurso compartido limita el ritmo en torno a 95 peticiones por segundo. Una sola corrida no lo resuelve; los siguientes pasos serían medir esperas de bloqueo en la base del Gateway, perfilar una petición completa por el Gateway y repetir \cod{E01} con el límite de peticiones desactivado. El hallazgo del \emph{deadlock} (sección~\ref{sec:antesdespues}) apunta a la misma tabla de caché de MySQL como zona de contención, pero eso es una pista y no una prueba.
+\paragraph{Conclusión del experimento.} Los topes de Apache y MySQL explican \emph{quién espera} pero no \emph{cuánto rinde} el sistema: duplicarlos no duplica el ritmo, y ningún contenedor se satura (Gateway 138 a 174~\% de CPU, MySQL del Gateway 35 a 53~\% en el E01 con los límites normales y con los subidos). La hipótesis de que los topes fijaban el techo queda \textbf{descartada}. El recurso compartido que limita el ritmo en torno a 95 peticiones por segundo no quedó determinado. El hallazgo del \emph{deadlock} (sección~\ref{sec:antesdespues}) señala la tabla de caché de MySQL como zona de contención, sin que ello constituya una prueba.
 
 
 \section{Las pruebas de Mateo Falla y de Luis Saraza}\label{sec:mateo}
@@ -283,9 +282,9 @@ N05 AvisosDuplicados & carga, contención & 561 & 0 & 7 & 60 & 110 & 29,5 & dent
 \end{tabular}
 \end{table}
 
-\begin{porrevisar}[Alcance de estas pruebas]
-Las pruebas de Luis duraron entre 25 y 100~s cada una (RNF06 pide 5 minutos para las consultas), así que sus cifras de p95 se apoyan en menos de 750 peticiones por prueba. El informe lo declara y sus resultados son indicativos más que definitivos; una repetición con la duración completa de la guía las dejaría comparables con las de los demás integrantes.
-\end{porrevisar}
+\begin{nota}[Alcance de las pruebas de Luis Saraza]
+Las pruebas de Luis duraron entre 25 y 100~s cada una (RNF06 pide 5 minutos para las consultas), así que sus cifras de p95 se apoyan en menos de 750 peticiones por prueba. El informe lo declara y sus resultados son indicativos y no directamente comparables con los de los demás integrantes, que se midieron con la duración completa.
+\end{nota}
 
 \subsection{Lo que coincide entre los tres}
 

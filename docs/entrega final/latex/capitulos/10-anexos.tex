@@ -72,7 +72,7 @@ RF05 & Gestión de bodegas & \cod{ms-inventario} & Rutas \cod{/bodegas} y \cod{/
 RF06 & Órdenes de compra & \cod{ms-compras} & Rutas \cod{/ordenes-compra}; recepción total o parcial con \cod{Idempotency-Key} por línea. \\
 RF07 & Usuarios y roles & \cod{api-gateway} & Rutas \cod{/usuarios} y \cod{/roles}; cuatro roles; matriz de permisos de 66 reglas. \\
 RF08 & Autenticación & \cod{api-gateway} & \cod{/auth/login}, \cod{/auth/logout}, \cod{/auth/contrasena} y restablecimiento por el administrador; JWT de 60~minutos. \\
-RF09 & Alertas de stock & \cod{ms-inventario}, \cod{ms-notificaciones} & \cod{STOCK\_BAJO}, vencimientos y órdenes; correo \textbf{sin probar con un servidor real}. \\
+RF09 & Alertas de stock & \cod{ms-inventario}, \cod{ms-notificaciones} & \cod{STOCK\_BAJO}, vencimientos y órdenes; envío por correo no verificado con un servidor real. \\
 RF10 & Trazabilidad y auditoría & \cod{ms-inventario} & Kardex (\cod{/movimientos}) con usuario, fecha y tipo; el registro de cada petición lleva el \cod{X-Request-Id}. \\
 RF11 & Reportes básicos & \cod{ms-reportes} & Existencias, valorización y rotación; descarga CSV y PDF. \\
 RF12 & Búsqueda y filtrado & \cod{ms-catalogo} & Filtros \cod{nombre}, \cod{codigo}, \cod{id\_categoria} e \cod{id\_proveedor} en \cod{/productos}. \\
@@ -104,7 +104,7 @@ RNF12 & Control de versiones & Commits convencionales, ramas por componente y \e
 RNF13 & Mantenibilidad & Código en capas; ESLint, ruff y Pint en la integración continua. \\
 RNF14 & Portabilidad & Configuración por variables de entorno; el mismo contenedor corre en el \emph{compose} y en Kubernetes. \\
 RNF15 & Tecnologías permitidas & Laravel, Express y Flask, con MySQL y PostgreSQL. \\
-RNF16 & Uso de IA & Bitácoras de las cuatro entregas (capítulo~\ref{cap:bitacoras}) y reflexión (capítulo~\ref{cap:reflexion}). \textbf{Falta la bitácora de la Entrega~4 de Luis.} \\
+RNF16 & Uso de IA & Bitácoras de las cuatro entregas (capítulo~\ref{cap:bitacoras}) y reflexión (capítulo~\ref{cap:reflexion}). La bitácora de la Entrega~4 de Luis no registra interacciones. \\
 RNF17 & Idempotencia & \cod{Idempotency-Key} en movimientos, recepciones, devoluciones y traslados; probado en \cod{I05} y en las pruebas de funcionamiento. \\
 RNF18 & Resiliencia & Espera de 3~s, reintentos solo donde no se duplica y cortacircuitos; probado apagando cada servicio y cada base (grupo 14). \\
 RNF19 & Límite de peticiones & 100 por minuto por usuario y 10 inicios de sesión por minuto por IP, con \cod{429} y \cod{Retry-After}; contador compartido entre réplicas (grupo 15). \\

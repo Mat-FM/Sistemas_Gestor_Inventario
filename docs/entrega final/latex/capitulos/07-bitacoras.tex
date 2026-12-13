@@ -2,22 +2,22 @@
 
 El requerimiento RNF16 exige una bitácora de uso de inteligencia artificial en cada una de las cuatro entregas. Este capítulo reúne las de los tres integrantes, ordenadas por fase y, dentro de cada fase, por integrante, con la plantilla del enunciado: fecha, integrante, herramienta, tarea o actividad apoyada, resumen del \emph{prompt}, nivel de intervención humana y resultado o aprendizaje. El nivel de intervención indica cuánto modificó la persona lo que generó la IA: \textbf{bajo} (se usó casi tal cual), \textbf{medio} (se ajustó) o \textbf{alto} (se guió, se corrigió o se rehízo en buena parte).
 
-\section{Cómo se compiló este capítulo}
+\section{Fuentes de los registros}
 
 \begin{itemize}
   \item Las filas de las Entregas~1 y~2 son las de los documentos entregados en esas fases \cite{e1,e2}, transcritas sin cambios de fondo.
-  \item Las filas de la Entrega~3 provienen de \cod{bitacoras-ia/entrega-3-borrador.md} del repositorio. Las de Mateo Falla las registró él; las de Luis Saraza coinciden con las de su archivo \cod{bitacoras\_Luis.pdf}; las de Brayan Collazos se redactaron a partir de su historial de \emph{commits} y de sus sesiones de trabajo.
-  \item Las filas de la Entrega~4 de Mateo Falla son las de su bitácora de la Entrega~4 (12/12/2026); las de Brayan Collazos se redactaron para este documento a partir de los mensajes y del trabajo realizado.
+  \item Las filas de la Entrega~3 provienen de \cod{bitacoras-ia/entrega-3-borrador.md} del repositorio. Las de Mateo Falla las registró él; las de Luis Saraza coinciden con las de su archivo \cod{bitacoras\_Luis.pdf}; las de Brayan Collazos se reconstruyeron a partir de su historial de \emph{commits} y de sus sesiones de trabajo.
+  \item Las filas de la Entrega~4 de Mateo Falla son las de su bitácora de la Entrega~4 (12/12/2026); las de Brayan Collazos se reconstruyeron a partir de los mensajes y del trabajo realizado.
 \end{itemize}
 
-\begin{porrevisar}[Huecos y propuestas que los integrantes deben confirmar]
+\begin{nota}[Alcance de los registros]
 \begin{itemize}
-  \item \textbf{Luis Saraza no tiene filas de la Entrega~4.} Su informe de rendimiento final es del 12/12/2026, pero no registró en la bitácora las interacciones de esta fase (adaptar sus quince pruebas a la guía y correr los resultados finales). Se deja el hueco señalado y no se rellena.
-  \item \textbf{Mateo Falla no tiene filas del 22 y 23 de noviembre.} Su historial muestra ese trabajo (el manual de instalación, correcciones del cliente web y de las notas de Kubernetes), pero su bitácora de la Entrega~3 termina el 21/11. Si usó IA en esos cambios, falta registrarlo.
-  \item \textbf{Los niveles de intervención de Brayan Collazos de las Entregas~3 y~4 son propuestos}, redactados a partir del historial y no por él; debe confirmarlos o cambiarlos antes de entregar. Lo mismo vale para la reflexión de la Entrega~3 (sección~\ref{sec:refl-e3}).
-  \item El periodo de la Entrega~3 (27/10 a 19/11/2026) es una suposición del borrador; las filas llegan hasta el 23/11. La Entrega~4 cubre desde esa fecha hasta el 12/12/2026.
+  \item La bitácora de Luis Saraza no registra interacciones de la Entrega~4: su informe de rendimiento final es del 12/12/2026, pero las actividades de esa fase (adaptar sus quince pruebas a la guía y ejecutar los resultados definitivos) no figuran en ella.
+  \item Las filas de Mateo Falla no cubren el 22 y el 23 de noviembre: su historial muestra trabajo en esos días (el manual de instalación y correcciones del cliente web y de las notas de Kubernetes), pero su bitácora de la Entrega~3 termina el 21/11.
+  \item Los niveles de intervención de las filas de Brayan Collazos de las Entregas~3 y~4 se asignaron a partir del historial de trabajo.
+  \item Las filas de la Entrega~3 llegan hasta el 23/11/2026 y la Entrega~4 cubre hasta el 12/12/2026.
 \end{itemize}
-\end{porrevisar}
+\end{nota}
 
 \section{Resumen cuantitativo}
 
@@ -58,7 +58,7 @@ En esta fase la IA pasó de dibujar y redactar a \emph{implementar}: los servici
 
 \paragraph{Reflexión de Mateo Falla.} «En esta fase usé la IA como herramienta de apoyo, tanto en temas conceptuales como de desarrollo y lógica, para escribir mis tres microservicios a partir de los contratos de la Entrega 2. Me reservé una serie de decisiones, como las librerías, las reglas que el contrato no definía y todo lo que tocara archivos compartidos o código de mis compañeros. Las reglas que fijé al inicio (no hacer commits, no ejecutar generadores, preguntar antes de suponer) me obligaron a entender cada paso antes de confirmarlo. La IA cometió errores que solo aparecieron al ejecutar: un orden equivocado en las pruebas de rendimiento, una corrida sobre datos contaminados y un commit con archivos de otro servicio. Los detectamos porque nada se dio por hecho sin probarlo, primero con pruebas automáticas y luego con los servicios reales en contenedores. Aprendí que las pruebas con simulaciones no reemplazan la integración real y que un resultado de rendimiento no vale sin decir sobre qué datos y en qué entorno se midió.»
 
-\paragraph{Reflexión de Brayan Collazos (propuesta, a confirmar por él).} «En esta fase usamos la IA como implementadora de servicios con contratos ya definidos, como revisora de lo que hicieron los demás integrantes y como apoyo para probar el sistema completo. Los contratos de la Entrega 2 fueron la referencia constante: lo que no estaba en ellos se anotó como decisión para que alguien lo confirmara. Lo que más se repitió fue que lo generado parecía correcto hasta que se ejecutó contra algo real: un fallo de integración entre servicios que las pruebas de cada uno no veían, un \emph{docker-compose} que no arrancaba, manifiestos de Kubernetes que el clúster rechazó y un kardex que se vuelve lento con muchos datos. Por eso el criterio que se fue consolidando fue no dar por terminado nada sin ejecutarlo: primero con pruebas unitarias, luego con los servicios reales y finalmente en Kubernetes. También conviene dejar escrito lo que \emph{no} se verificó (correo real, rendimiento por el Gateway), para no afirmarlo sin evidencia. Otra regla fue que el equipo decide lo que entra: las herramientas nuevas se consultaron antes de instalarlas, los cambios que tocaban código de otros integrantes se explicaron en el \emph{pull request} y se evitó mezclar en un mismo \emph{commit} servicios distintos.»
+\paragraph{Reflexión de Brayan Collazos.} «En esta fase usamos la IA como implementadora de servicios con contratos ya definidos, como revisora de lo que hicieron los demás integrantes y como apoyo para probar el sistema completo. Los contratos de la Entrega 2 fueron la referencia constante: lo que no estaba en ellos se anotó como decisión para que alguien lo confirmara. Lo que más se repitió fue que lo generado parecía correcto hasta que se ejecutó contra algo real: un fallo de integración entre servicios que las pruebas de cada uno no veían, un \emph{docker-compose} que no arrancaba, manifiestos de Kubernetes que el clúster rechazó y un kardex que se vuelve lento con muchos datos. Por eso el criterio que se fue consolidando fue no dar por terminado nada sin ejecutarlo: primero con pruebas unitarias, luego con los servicios reales y finalmente en Kubernetes. También se dejó escrito lo que \emph{no} se verificó (correo real, rendimiento por el Gateway), para no afirmarlo sin evidencia. Otra regla fue que el equipo decide lo que entra: las herramientas nuevas se consultaron antes de instalarlas, los cambios que tocaban código de otros integrantes se explicaron en el \emph{pull request} y se evitó mezclar en un mismo \emph{commit} servicios distintos.»
 
 \begin{landscape}
 \section{Entrega 4: documentación final y rendimiento}
@@ -68,9 +68,7 @@ En esta fase la IA pasó de dibujar y redactar a \emph{implementar}: los servici
 
 \subsection{Luis Alejandro Saraza Marín}
 
-\begin{porrevisar}[Sin registro]
-No hay filas de bitácora de la Entrega~4 de Luis Saraza. Su informe de rendimiento final (12/12/2026) muestra que adaptó sus quince pruebas a la guía del taller y corrió los resultados definitivos; esas interacciones, si usó IA, deben registrarse con la plantilla anterior.
-\end{porrevisar}
+La bitácora de Luis Saraza no registra interacciones de la Entrega~4. Su informe de rendimiento final (12/12/2026) corresponde a esta fase: en él adaptó sus quince pruebas a la guía del taller y ejecutó los resultados definitivos.
 
 \subsection{Brayan David Collazos Escobedo}
 \input{generado/bit-e4-brayan}

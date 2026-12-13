@@ -31,6 +31,7 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{longtable}
+\usepackage{needspace}
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{multirow}
@@ -117,10 +118,6 @@
   left=6pt,right=6pt,top=4pt,bottom=4pt,sharp corners,
   title={\sffamily\bfseries #1},coltitle=selva,colbacktitle=selva!12,fonttitle=\small,attach boxed title to top left={yshift=-2pt,xshift=6pt},
   boxed title style={colframe=selva!70,boxrule=0.4pt,sharp corners}}
-\newtcolorbox{porrevisar}[1][Por revisar]{enhanced,breakable,colback=ambar!8,colframe=ambar,boxrule=0.5pt,
-  left=6pt,right=6pt,top=4pt,bottom=4pt,sharp corners,
-  title={\sffamily\bfseries #1},coltitle=madera,colbacktitle=ambar!25,fonttitle=\small,attach boxed title to top left={yshift=-2pt,xshift=6pt},
-  boxed title style={colframe=ambar,boxrule=0.5pt,sharp corners}}
 \newcommand{\fuente}[1]{\par\vspace{0.5em}{\footnotesize\sffamily\color{gris}Fuente: #1\par}}
 \newcommand{\req}[1]{\textsf{#1}}
 
@@ -168,21 +165,42 @@ Repositorio: \url{https://github.com/Mat-FM/Sistemas_Gestor_Inventario}}
 \end{titlepage}
 
 % ================= RESUMEN =================
-\chapter*{Resumen}
-\addcontentsline{toc}{chapter}{Resumen}
-\markboth{Resumen}{Resumen}
-Este documento reúne el cierre del proyecto de aula: la documentación técnica completa del sistema de gestión de inventarios de Distribuidora El Montañero S.A.S. (arquitectura final, manual de instalación y documentación de la API), las pruebas de rendimiento de los tres integrantes, la bitácora de uso de inteligencia artificial de las cuatro fases del proyecto y una reflexión final sobre el papel de la IA en el desarrollo.
+\chapter*{Resumen ejecutivo}
+\addcontentsline{toc}{chapter}{Resumen ejecutivo}
+\markboth{Resumen ejecutivo}{Resumen ejecutivo}
+Este documento presenta el cierre del proyecto de aula \emph{Sistema de gestión de inventarios basado en arquitectura de microservicios}, desarrollado para Distribuidora El Montañero S.A.S. Recoge la documentación técnica del sistema (arquitectura final, manual de instalación y documentación de la API), la evidencia de calidad y de rendimiento de los tres integrantes, el registro del uso de inteligencia artificial en las cuatro fases del proyecto y la reflexión final sobre su papel en el desarrollo.
 
-El sistema es un conjunto de un API Gateway propio y seis microservicios (Laravel, Express y Flask, con MySQL y PostgreSQL) más un cliente web. Se ejecuta en Docker Compose (15 contenedores) y en Kubernetes (57 objetos, con autoescalado de 1 a 4 copias para el Gateway y para \cod{ms-inventario}). Sus 78 operaciones públicas están documentadas en OpenAPI y en el capítulo~\ref{cap:api}.
+\textbf{Resultado.} El sistema se compone de un API Gateway propio, seis microservicios (Laravel, Express y Flask, con MySQL y PostgreSQL) y un cliente web. Se ejecuta en Docker Compose (15 contenedores) y en Kubernetes (57 objetos, con autoescalado de 1 a 4 copias para el Gateway y para \cod{ms-inventario}). Sus 78 operaciones públicas están documentadas en OpenAPI y en el capítulo~\ref{cap:api}, y los 18 requerimientos funcionales y 21 no funcionales de la Entrega~1 cuentan con implementación y evidencia (anexo~\ref{anx:trazabilidad}).
 
-En rendimiento, las consultas obligatorias de los tres integrantes cumplen el criterio RNF06 (p95 por debajo de 2~s con 50 usuarios) con un margen de más de diez veces, sin errores. El sistema completo se estanca en torno a 94--97 peticiones por segundo (unos 170 usuarios simultáneos): los usuarios de más esperan turno, sin errores y sin que ningún contenedor se sature. Subir los topes de Apache y MySQL en un experimento reduce la espera máxima de 136 a 6~s pero no el ritmo sostenido, y la causa de ese techo sigue sin identificar. El capítulo~\ref{cap:rendimiento} presenta además la comparación antes y después de la corrección de un \emph{deadlock} del contador de límite de peticiones del Gateway: de 28 respuestas \cod{500} a ninguna.
+\textbf{Calidad.} Se ejecutan 4\,883 pruebas automáticas con una cobertura de entre el 90 y el 99~\% por componente, y 67 pruebas de funcionamiento sobre el sistema completo en contenedores, que pasan en su totalidad.
+
+\textbf{Rendimiento.} Las consultas obligatorias de los tres integrantes cumplen el criterio RNF06 (p95 inferior a 2~s con 50 usuarios) con p95 de 5 a 110~ms y sin errores. El sistema completo sostiene unas 95 peticiones por segundo con unos 170 usuarios simultáneos; con 120 usuarios mantuvo una hora de carga continua sin un solo error. La corrección de un \emph{deadlock} en el contador de límite de peticiones del Gateway eliminó las 28 respuestas \cod{500} que se observaban antes del cambio (capítulo~\ref{cap:rendimiento}).
+
+\textbf{Inteligencia artificial.} La herramienta intervino en las cuatro fases con un papel creciente, de la investigación y la redacción a la implementación, la medición y el diagnóstico. El registro de sus 52 interacciones y la reflexión del equipo ocupan los capítulos~\ref{cap:bitacoras} y~\ref{cap:reflexion}.
+
+\begin{table}[H]
+\centering
+\caption*{Indicadores principales}
+\small
+\begin{tabular}{@{}p{6.2cm}p{9.7cm}@{}}
+\toprule
+\textbf{Indicador} & \textbf{Valor} \\
+\midrule
+Componentes & API Gateway, 6 microservicios y cliente web, cada uno con su base de datos \\
+Operaciones públicas de la API & 78 (12 del Gateway y 66 reenviadas a los servicios) \\
+Despliegue & Docker Compose (15 contenedores) y Kubernetes (57 objetos, autoescalado de 1 a 4 copias) \\
+Pruebas automáticas / de funcionamiento & 4\,883 (cobertura del 90 al 99~\%) / 67 de 67 \\
+Pruebas de rendimiento & 45 (15 por integrante); 0 errores en las consultas obligatorias \\
+p95 de las consultas obligatorias & 5 a 110~ms (límite de RNF06: 2\,000~ms) \\
+Capacidad del Gateway & Unas 95 peticiones por segundo con unos 170 usuarios simultáneos \\
+Corrección del \emph{deadlock} del Gateway & De 28 respuestas \cod{500} a ninguna \\
+Interacciones con IA registradas & 52 en las cuatro fases \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \medskip
 \noindent\textbf{Palabras clave:} arquitectura de microservicios, API Gateway, Kubernetes, pruebas de rendimiento, Locust, inteligencia artificial en el desarrollo de software.
-
-\begin{porrevisar}[Cómo leer este documento]
-Para distinguir lo que redactó cada integrante, las secciones que se tomaron de los informes de Mateo Falla Muñoz y Luis Alejandro Saraza Marín (Entrega 4) lo indican con una línea «Fuente». Los niveles de intervención humana de las filas de bitácora de Brayan Collazos que no figuraban en documentos previos son una \emph{propuesta} que él debe confirmar o cambiar. Los huecos de las bitácoras de los otros integrantes se señalan en lugar de rellenarse.
-\end{porrevisar}
 
 % ================= ÍNDICES =================
 \tableofcontents

@@ -153,8 +153,8 @@ Los manifiestos usan \emph{kustomize} (\cod{kubectl apply -k k8s}) y suman 57 ob
 
 \textbf{Autoescalado (RNF05).} Solo el Gateway y \cod{ms-inventario} escalan de 1 a 4 copias cuando la CPU supera el 70~\%. Ningún dato de sesión vive en memoria, y el contador del límite de peticiones del Gateway se guarda en la base (\cod{CACHE\_STORE=database}) para que las copias lo compartan. \cod{ms-compras} y \cod{ms-notificaciones} se quedan en una copia: aplican migraciones al arrancar y \cod{ms-notificaciones} programa su revisión diaria dentro del proceso, que con dos copias correría dos veces.
 
-\begin{nota}[Qué se comprobó en Kubernetes]
-El 19 de noviembre de 2026 los manifiestos se desplegaron en un clúster local de kind: arranque sin reinicios, migraciones, Ingress, aislamiento por \emph{NetworkPolicy} (un pod sin permiso no llega a ningún servicio ni base), persistencia de las bases al reiniciar un pod, las 53 pruebas de funcionamiento de entonces y el autoescalado de \cod{ms-inventario} de 1 a 4 copias. Esas pruebas encontraron y corrigieron dos defectos de los manifiestos. Una repetición completa el 12 de diciembre no pudo concluirse porque el equipo de desarrollo estaba saturado por otro programa (el servidor de la API del clúster fue terminado por el sistema), lo que no es un defecto de los manifiestos. \textbf{No} se probó en un clúster real con varios nodos ni con HTTPS.
+\begin{nota}[Verificación en Kubernetes]
+El 19 de noviembre de 2026 los manifiestos se desplegaron en un clúster local de kind: arranque sin reinicios, migraciones, Ingress, aislamiento por \emph{NetworkPolicy} (un pod sin permiso no llega a ningún servicio ni base), persistencia de las bases al reiniciar un pod, las 53 pruebas de funcionamiento de entonces y el autoescalado de \cod{ms-inventario} de 1 a 4 copias. Esas pruebas detectaron y permitieron corregir dos defectos de los manifiestos. Una segunda verificación completa, el 12 de diciembre, no concluyó porque el sistema operativo terminó el servidor de la API del clúster por saturación del equipo de desarrollo, circunstancia ajena a los manifiestos. La verificación se realizó en un clúster local de un solo nodo y sin HTTPS.
 \end{nota}
 
 \subsection{Integración continua}
@@ -185,12 +185,13 @@ Cliente web & No tiene base de datos: la sesión viaja en una cookie cifrada \co
 \end{tabular}
 \end{table}
 
-\section{Limitaciones conocidas}
+\section{Alcance y limitaciones}
 
 \begin{itemize}
-  \item \textbf{Techo del Gateway.} Sostiene unas 95 a 97 peticiones por segundo, con unos 170 usuarios simultáneos. Más allá, los usuarios esperan turno sin errores (hasta más de dos minutos en la cola de Apache, de 150 procesos), y como la CPU no se satura el autoescalado por CPU no lo detectaría (sección~\ref{sec:estres}). Un experimento mostró que subir los topes de Apache y MySQL elimina esas esperas pero no sube el ritmo: la causa del techo sigue sin identificar (sección~\ref{sec:limites}).
-  \item Las alertas se dirigen todas al rol administrador.
-  \item El correo real (SMTP) no se probó: las alertas se verifican en pantalla y el envío con un doble en las pruebas unitarias.
-  \item \cod{ingress-nginx} fue archivado en marzo de 2026; sirve para la entrega, pero para producción conviene migrar a otro controlador.
-  \item Aún falta la reseña humana de los \emph{pull request} por otro integrante (RNF12): varios se fusionaron con la integración continua en verde.
+  \item \textbf{Capacidad del Gateway.} Sostiene unas 95 a 97 peticiones por segundo, con unos 170 usuarios simultáneos. Con más usuarios las peticiones esperan turno sin producir errores (hasta más de dos minutos en la cola de Apache, de 150 procesos) y, como la CPU no se satura, el autoescalado por CPU no se activa (sección~\ref{sec:estres}). Elevar los topes de Apache y MySQL en un experimento eliminó esas esperas sin aumentar el ritmo, por lo que el recurso que fija el techo no quedó determinado (sección~\ref{sec:limites}).
+  \item \textbf{Alertas.} Todas las alertas se dirigen al rol administrador.
+  \item \textbf{Correo electrónico.} El envío real por SMTP no se verificó con un servidor de correo: las alertas se comprueban en pantalla y el envío con un doble en las pruebas unitarias.
+  \item \textbf{Controlador de Ingress.} Los manifiestos usan \cod{ingress-nginx}, proyecto archivado por su comunidad en marzo de 2026.
+  \item \textbf{Revisión cruzada.} La reseña de los \emph{pull request} por un integrante distinto del autor (RNF12) se aplicó de forma parcial: varios se fusionaron con la integración continua en verde.
 \end{itemize}
+
