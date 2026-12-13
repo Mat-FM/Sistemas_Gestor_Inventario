@@ -94,7 +94,18 @@ La Entrega 2 no define estos detalles; se acordaron al implementar el servicio.
 | Hace (espera) | ms-catalogo, ms-proveedores, ms-inventario | `POST /internas/productos/lote`, `/internas/proveedores/lote`, `/internas/saldos/carga-inicial` (carga masiva) |
 
 Los listados paginados (`/productos`, `/saldos`, `/movimientos`, `/lotes`, `/bodegas`) se piden completos, de 100 en
-100. Todas
+100: la primera página dice cuántas hay y las demás se piden **a la vez, de 8 en 8** (`PAGINAS_EN_PARALELO`), cada una con el
+contexto de la petición. Si una página falla, falla todo el listado.
+
+**Copia del catálogo para los reportes (Entrega 4).** Los reportes y el panel recorren todo el catálogo en cada petición: con
+15 000 productos son 150 páginas, y con 50 usuarios ms-catalogo no daba abasto (los reportes respondían 503). Por eso reutilizan
+la lista de productos durante `CATALOGO_CACHE_SEGUNDOS` (30 s; `0` la desactiva): una sola petición a la vez la descarga, una
+descarga fallida no se guarda y cada proceso de gunicorn lleva su copia. Los nombres, códigos y precios pueden tener hasta 30 s
+de antigüedad en los reportes; **el stock siempre es del momento** (ms-inventario no se guarda) y **la importación no usa la
+copia**, porque necesita ver los productos recién creados. La comparación antes/después está en
+`performance-tests/mateo-falla/COMPARACION.md`.
+
+Todas
 las llamadas reenvían el `X-Request-Id` de la petición y, si vienen, `X-User-Id` y `X-User-Rol`: `ms-inventario` los exige
 en la carga inicial de saldos.
 
@@ -207,6 +218,7 @@ cortacircuitos.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexión a PostgreSQL |
 | `MS_CATALOGO_URL`, `MS_PROVEEDORES_URL`, `MS_INVENTARIO_URL`, `MS_COMPRAS_URL` | Direcciones de los demás servicios. En el clúster, `http://<servicio>:<puerto>` |
 | `CALL_TIMEOUT_SECONDS` | Tiempo máximo de cada intento de llamada a otro servicio (3) |
+| `CATALOGO_CACHE_SEGUNDOS` | Segundos que los reportes y el panel reutilizan la lista de productos de ms-catalogo (30; `0`: sin copia) |
 | `KARDEX_MAX_FILAS` | Movimientos máximos que acepta traer el kardex (5000). Con más responde 422 y pide acotar: traerlos de 100 en 100 tardaría más de los 3 s que espera el Gateway |
 
 ## Registros (RNF10)
@@ -231,9 +243,9 @@ pytest --cov=app --cov-report=term-missing    # con cobertura
 Las pruebas usan SQLite en memoria, así que no necesitan PostgreSQL. Los demás servicios se simulan reemplazando
 `requests.request` (`tests/simulacion.py`), sin red, y los reintentos no esperan de verdad. Cubren las importaciones
 (los tres tipos, los estados, los reintentos y los archivos no válidos), los reportes y los indicadores con sus
-exportaciones, RNF18 (reintentos y cortacircuitos), `/health`, `/docs`, la forma común de error y `X-Request-Id`.
+exportaciones, RNF18 (reintentos y cortacircuitos), las páginas en paralelo y la copia del catálogo, `/health`, `/docs`, la forma común de error y `X-Request-Id`.
 
-Cobertura actual: **98 %** (55 pruebas). RNF20 no exige cobertura para este servicio.
+Cobertura actual: **98 %** (137 pruebas). RNF20 no exige cobertura para este servicio.
 
 ## Pendiente
 

@@ -9,7 +9,7 @@ import pytest
 import requests
 
 from app import create_app
-from app.clients import base
+from app.clients import base, catalogo
 from app.extensions import db
 from tests.simulacion import Reloj, ServiciosFalsos
 
@@ -48,9 +48,11 @@ def sin_esperas(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def reloj(monkeypatch):
-    """Cada prueba empieza con los cortacircuitos cerrados y un reloj propio."""
+    """Cada prueba empieza con los cortacircuitos cerrados, sin la copia del catálogo de los reportes y con un reloj propio."""
     base.reiniciar_cortacircuitos()
+    catalogo.reiniciar_copia()
     falso = Reloj()
     monkeypatch.setattr(base.time, "monotonic", falso)
     yield falso
     base.reiniciar_cortacircuitos()
+    catalogo.reiniciar_copia()

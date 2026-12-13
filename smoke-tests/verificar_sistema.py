@@ -795,6 +795,9 @@ def caidas():
     ]
     listo = {"ms-catalogo": "productos", "ms-proveedores": "proveedores", "ms-inventario": "saldos", "ms-compras": "órdenes de compra",
              "ms-notificaciones": "alertas", "ms-reportes": "reporte de existencias"}
+    # Con ms-catalogo caído, estos reportes pueden seguir respondiendo 200: ms-reportes reutiliza durante CATALOGO_CACHE_SEGUNDOS (30 s) la
+    # lista de productos que ya descargó (cada proceso de gunicorn la suya) y el stock lo pide al momento. Cuando la copia vence, 503.
+    con_copia_del_catalogo = {"reporte de existencias", "valorización"}
     token = E["adminmatriz"]  # un administrador propio: cada usuario tiene su cupo de 100 peticiones por minuto y las pantallas web usan otro
 
     # Una sesión del cliente web para ver que las pantallas siguen en pie.
@@ -836,18 +839,21 @@ def caidas():
                 for nombre, metodo, ruta, cuerpo, deps in sondas:
                     r, seg = sonda(nombre)
                     esperado_503 = servicio in deps
-                    if esperado_503 and not (r.estado == 503 and r.datos and r.datos["error"]["codigo"] == "SERVICIO_NO_DISPONIBLE"):
+                    con_copia = servicio == "ms-catalogo" and nombre in con_copia_del_catalogo and r.estado == 200
+                    if esperado_503 and not con_copia and not (r.estado == 503 and r.datos and r.datos["error"]["codigo"] == "SERVICIO_NO_DISPONIBLE"):
                         fallas.append(f"«{nombre}» debía dar 503 y dio {r.estado}")
                     elif not esperado_503 and r.estado not in (200, 201):
                         fallas.append(f"«{nombre}» debía seguir funcionando y dio {r.estado} {r.texto[:80]}")
                     if seg > 6:
                         fallas.append(f"«{nombre}» tardó {seg:.1f} s")
                 exigir(not fallas, "; ".join(fallas))
-                # El panel de indicadores no cae entero: solo pierde lo que necesita al servicio caído.
+                # El panel de indicadores no cae entero: solo pierde lo que necesita al servicio caído. Con ms-catalogo caído puede no
+                # perder nada mientras dure la copia del catálogo de ms-reportes (ver con_copia_del_catalogo).
                 if servicio in ("ms-catalogo", "ms-inventario", "ms-compras"):
                     r, _ = sonda("panel de indicadores")
                     perdidos = r.datos.get("no_disponibles", [])
-                    exigir(r.estado == 200 and perdidos and len(perdidos) < 6, f"indicadores con {servicio} caído: {r.estado} no_disponibles={perdidos}")
+                    exigir(r.estado == 200 and (perdidos or servicio == "ms-catalogo") and len(perdidos) < 6,
+                           f"indicadores con {servicio} caído: {r.estado} no_disponibles={perdidos}")
                 # Las pantallas del cliente web responden y conservan su menú y sus acciones (nunca un error 500).
                 for ruta, marca in (("/", "Buen"), ("/stock", "Stock"), ("/movimientos", "Movimientos"), ("/compras/ordenes", "Compras")):
                     estado, cuerpo_html = pagina(ruta)
