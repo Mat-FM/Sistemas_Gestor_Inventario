@@ -2,10 +2,11 @@
 
 import pytest
 import requests
+from flask import g
 
 from app.clients import base, catalogo, proveedores
 from app.clients.base import ServicioNoDisponible, llamadas_rapidas
-from tests.simulacion import Respuesta
+from tests.simulacion import Respuesta, paginado
 
 
 def test_cada_intento_usa_el_tiempo_de_espera_configurado(app, servicios, monkeypatch):
@@ -115,3 +116,90 @@ def test_fuera_de_las_llamadas_rapidas_vuelve_rnf18(app, servicios, sin_esperas)
 
     assert len(servicios.llamadas) == 4
     assert sin_esperas == [0.2, 0.4, 0.8]
+
+
+# ---------------- Entrega 4: páginas en paralelo y copia del catálogo para los reportes ----------------
+
+PRODUCTOS_250 = [{"id_producto": i, "codigo": f"P{i}"} for i in range(1, 251)]
+
+
+def test_un_listado_de_varias_paginas_llega_completo_y_en_orden(app, servicios):
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250, llamada))
+
+    assert catalogo.productos() == PRODUCTOS_250
+    paginas = sorted(int(llamada["params"]["pagina"]) for llamada in servicios.llamadas)
+    assert paginas == [1, 2, 3]
+    assert all(llamada["params"]["por_pagina"] == 100 for llamada in servicios.llamadas)
+
+
+def test_un_listado_de_una_sola_pagina_no_pide_mas(app, servicios):
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250[:40], llamada))
+
+    assert len(catalogo.productos()) == 40
+    assert len(servicios.llamadas) == 1
+
+
+def test_si_una_pagina_falla_falla_todo_el_listado(app, servicios):
+    def respuesta(llamada):
+        return Respuesta(500) if llamada["params"]["pagina"] == 3 else paginado(PRODUCTOS_250, llamada)
+
+    servicios.responder("/productos", respuesta)
+
+    with pytest.raises(ServicioNoDisponible):
+        catalogo.productos()
+
+
+def test_las_paginas_pedidas_en_paralelo_conservan_el_contexto_de_la_peticion(app, servicios):
+    """Cada hilo reenvía el X-Request-Id y la identidad, y respeta el plazo corto del panel."""
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250, llamada))
+
+    with app.test_request_context(headers={"X-User-Id": "7", "X-User-Rol": "CONTADOR"}):
+        g.request_id = "id-de-prueba"
+        with llamadas_rapidas(1.0):
+            catalogo.productos()
+
+    assert len(servicios.llamadas) == 3
+    for llamada in servicios.llamadas:
+        assert llamada["headers"]["X-Request-Id"] == "id-de-prueba"
+        assert llamada["headers"]["X-User-Id"] == "7" and llamada["headers"]["X-User-Rol"] == "CONTADOR"
+        assert llamada["timeout"] == 1.0
+
+
+def test_los_reportes_reutilizan_la_lista_de_productos_durante_su_vigencia(app, servicios, reloj):
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250, llamada))
+
+    assert catalogo.productos_para_reportes() == PRODUCTOS_250
+    assert catalogo.productos_para_reportes() == PRODUCTOS_250
+    assert len(servicios.llamadas) == 3  # una sola descarga (3 páginas)
+
+    reloj.ahora += 31  # vencida (30 s por defecto): se descarga otra vez
+    catalogo.productos_para_reportes()
+    assert len(servicios.llamadas) == 6
+
+
+def test_una_descarga_fallida_no_se_guarda(app, servicios):
+    caido = True
+    servicios.responder("/productos", lambda llamada: Respuesta(500) if caido else paginado(PRODUCTOS_250, llamada))
+
+    with pytest.raises(ServicioNoDisponible):
+        catalogo.productos_para_reportes()
+    caido = False
+    assert catalogo.productos_para_reportes() == PRODUCTOS_250
+
+
+def test_la_importacion_siempre_ve_los_productos_del_momento(app, servicios):
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250[:10], llamada))
+
+    catalogo.productos_para_reportes()
+    catalogo.productos()
+    catalogo.productos()
+    assert len(servicios.llamadas) == 3  # la copia no se usa fuera de los reportes
+
+
+def test_con_vigencia_cero_no_se_guarda_copia(app, servicios):
+    app.config["CATALOGO_CACHE_SEGUNDOS"] = 0
+    servicios.responder("/productos", lambda llamada: paginado(PRODUCTOS_250[:10], llamada))
+
+    catalogo.productos_para_reportes()
+    catalogo.productos_para_reportes()
+    assert len(servicios.llamadas) == 2

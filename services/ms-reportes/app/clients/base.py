@@ -17,6 +17,7 @@ debe responder antes de los 3 s del Gateway con lo que tenga aunque un servicio 
 import contextvars
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 import requests
@@ -28,6 +29,7 @@ from app.registro import CABECERA
 ESPERAS_REINTENTO = (0.2, 0.4, 0.8)
 FALLOS_PARA_ABRIR = 5
 SEGUNDOS_ABIERTO = 30
+PAGINAS_EN_PARALELO = 8  # páginas de un listado que se piden a la vez (ver todas_las_paginas)
 
 log = logging.getLogger(__name__)
 
@@ -83,23 +85,53 @@ class ClienteServicio:
 
     def todas_las_paginas(self, ruta: str, params: dict | None = None, por_pagina: int = 100,
                           maximo: int | None = None) -> list:
-        """Pide un listado paginado {datos, meta} página por página y devuelve todos sus elementos. Con `maximo`,
-        si el total que informa la primera página lo supera se lanza DemasiadosElementos sin pedir las demás."""
-        todos = []
-        pagina = 1
-        while True:
-            respuesta = self.get(ruta, params={**(params or {}), "pagina": pagina, "por_pagina": por_pagina})
+        """Pide un listado paginado {datos, meta} y devuelve todos sus elementos, en orden. Con `maximo`, si el total que
+        informa la primera página lo supera se lanza DemasiadosElementos sin pedir las demás.
+
+        La primera página dice cuántas hay; las demás se piden a la vez, de PAGINAS_EN_PARALELO en PAGINAS_EN_PARALELO
+        (Entrega 4: con un catálogo de 15 000 productos son 150 páginas, que en fila tardaban más que los 3 s del Gateway).
+        Si alguna falla, falla todo el listado."""
+        params = {**(params or {}), "por_pagina": por_pagina}
+        primera = self.get(ruta, params={**params, "pagina": 1})
+        todos = self._datos(primera, ruta)
+        try:
+            total = int(primera["meta"]["total"])
+        except (KeyError, TypeError, ValueError):
+            raise self._no_valida(ruta)
+        if maximo is not None and total > maximo:
+            raise DemasiadosElementos(total, maximo)
+        restantes = range(2, -(-total // por_pagina) + 1)  # división redondeando hacia arriba
+        if not restantes:
+            return todos
+
+        def pagina(numero: int) -> list:
+            return self._datos(self.get(ruta, params={**params, "pagina": numero}), ruta)
+
+        # Cada hilo corre con una copia del contexto de esta petición: la aplicación de Flask, el X-Request-Id, la identidad que
+        # reenvía y, en el panel, el plazo de llamadas_rapidas.
+        with ThreadPoolExecutor(max_workers=min(PAGINAS_EN_PARALELO, len(restantes))) as grupo:
+            futuras = [grupo.submit(contextvars.copy_context().run, pagina, numero) for numero in restantes]
             try:
-                todos.extend(respuesta["datos"])
-                total = int(respuesta["meta"]["total"])
-                if maximo is not None and total > maximo:
-                    raise DemasiadosElementos(total, maximo)
-                if pagina * por_pagina >= total:
-                    return todos
-            except (KeyError, TypeError, ValueError):
-                log.error("respuesta_no_valida", extra={"contexto": {"destino": self.servicio, "ruta": ruta}})
-                raise ServicioNoDisponible(self.servicio)
-            pagina += 1
+                for futura in futuras:
+                    todos.extend(futura.result())
+            except Exception:
+                for futura in futuras:
+                    futura.cancel()
+                raise
+        return todos
+
+    def _datos(self, respuesta, ruta: str) -> list:
+        try:
+            datos = respuesta["datos"]
+        except (KeyError, TypeError):
+            raise self._no_valida(ruta)
+        if not isinstance(datos, list):
+            raise self._no_valida(ruta)
+        return datos
+
+    def _no_valida(self, ruta: str) -> "ServicioNoDisponible":
+        log.error("respuesta_no_valida", extra={"contexto": {"destino": self.servicio, "ruta": ruta}})
+        return ServicioNoDisponible(self.servicio)
 
     def post(self, ruta: str, cuerpo: dict, cabeceras: dict | None = None, reintentar: bool = False,
              espera: float | None = None):

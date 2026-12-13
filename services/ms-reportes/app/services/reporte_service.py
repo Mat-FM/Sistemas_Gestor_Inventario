@@ -29,7 +29,7 @@ ESTADOS_PENDIENTES = ("ENVIADA", "RECIBIDA_PARCIAL")
 
 def existencias(id_bodega: int | None, id_categoria: int | None) -> list[dict]:
     """Existencias por producto y bodega (RF11). ?id_categoria incluye sus subcategorías, como la búsqueda de RF12."""
-    productos = _por_id(catalogo.productos(), "id_producto")
+    productos = _por_id(catalogo.productos_para_reportes(), "id_producto")
     bodegas = _por_id(inventario.bodegas(), "id_bodega")
     categorias = _con_subcategorias(id_categoria) if id_categoria is not None else None
 
@@ -52,19 +52,19 @@ def existencias(id_bodega: int | None, id_categoria: int | None) -> list[dict]:
 
 def valorizacion(id_bodega: int | None) -> dict:
     """Valor de cada producto (cantidad en existencia por su precio registrado) y valor_total (RF11)."""
-    return _valorizar(catalogo.productos(), inventario.saldos(id_bodega))
+    return _valorizar(catalogo.productos_para_reportes(), inventario.saldos(id_bodega))
 
 
 def rotacion(fecha_desde: date, fecha_hasta: date, limite: int) -> dict:
     """Productos activos ordenados por sus salidas en el periodo (RF11). Los que no tuvieron salidas cuentan con 0."""
-    return _rotacion(catalogo.productos(), fecha_desde, fecha_hasta, limite)
+    return _rotacion(catalogo.productos_para_reportes(), fecha_desde, fecha_hasta, limite)
 
 
 def kardex(filtros: dict) -> list[dict]:
     """Movimientos con los filtros de GET /movimientos, del más reciente al más antiguo, con el código y el nombre
     del producto y el nombre de la bodega (RF15)."""
     movimientos = inventario.movimientos(filtros)
-    productos = _por_id(catalogo.productos(), "id_producto")
+    productos = _por_id(catalogo.productos_para_reportes(), "id_producto")
     bodegas = _por_id(inventario.bodegas(), "id_bodega")
 
     filas = []
@@ -118,7 +118,7 @@ def indicadores(fecha_desde: date | None, fecha_hasta: date | None) -> dict:
             errores.append(error)
             return None
 
-    productos = fuente("ms-catalogo", catalogo.productos)
+    productos = fuente("ms-catalogo", catalogo.productos_para_reportes)
     saldos = fuente("ms-inventario", inventario.saldos)
     vence_antes_de = (hoy + timedelta(days=DIAS_PROXIMOS_A_VENCER)).isoformat()
 
